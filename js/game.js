@@ -162,7 +162,8 @@ function boom(x, y) {
 const AVAIL = s => s === 'garage' || s === 'idle' || s === 'returning';
 const atGarage = b =>
   b.status === 'garage' || b.status === 'medbay' || (b.status === 'active' && inGarage(body(b).x, body(b).y));
-const speedOf = b => BASE * b.spd * (b.tuned ? (b.i === 2 ? 1.2 : 1.6) : 1) * (b.nyx ? 2 : 1) * (wedded ? 1.2 : 1); // matrimonio di Zephyr e Vesper: x1,2 a tutto il team
+const speedOf = b =>
+  BASE * b.spd * (b.tuned ? (b.i === 2 ? 1.2 : 1.6) : 1) * (b.nyx ? 2 : 1) * (wedded ? 1.2 : 1) * campoMul(); // matrimonio di Zephyr e Vesper e Campo Nyx: x1,2 a tutto il team
 function setW(b) {
   b.wi = Math.min(b.wi || 0, Math.max(0, b.weapons.length - 1));
   b.wpn = b.weapons.length ? ROSTER[b.weapons[b.wi]].wpn : null;
@@ -282,6 +283,7 @@ function resetRun() {
   resetSpecial();
   resetStadium();
   resetDark();
+  resetCampo();
   clearDecals();
 }
 // mode: 'classic' (orologio x1), 'fast' (orologio x4, rinforzi sempre ogni 60 s reali), 'tutorial'
@@ -444,6 +446,7 @@ function serialize() {
     stad,
     stadRuns,
     dark: darkSave(),
+    campo: campoSave(),
     state: state === 'wait' ? 'wait' : 'play',
     team: team.map(b => ({
       status: b.status,
@@ -474,6 +477,7 @@ function serialize() {
       py: b.py,
       ambDest: b.ambDest,
       homeAfter: !!b.homeAfter,
+      campoCall: !!b.campoCall,
       rob: b.rob || null,
       onFoot: b.onFoot || !!b.inCar,
       fx: body(b).x,
@@ -498,6 +502,7 @@ function serialize() {
       wi: e.wi || 0,
       slot: e.slot || 0,
       ready: !!e.ready,
+      cz: !!e.cz,
     })),
     shops: shops.map(s => ({ anger: s.anger, calm: s.calm, offT: s.offT || 0 })),
     police: police
@@ -572,9 +577,11 @@ function loadGame(S) {
   });
   active = S.active;
   loadDark(S.dark);
+  loadCampo(S.campo);
   for (const d of S.enemies) {
     const e = addEnemy(d.t, d.x, d.y, d.hp, d.id);
     e.follow = !!d.follow;
+    e.cz = !!d.cz; // Campo Nyx: Xeno x1,2
     if (d.kind && XK[d.kind]) {
       makeSpecial(e, d.kind);
       e.hp = d.hp;
@@ -703,7 +710,7 @@ function charge(b, dt, still) {
     b.chg = 0;
     return;
   }
-  if (b.bat >= BAT_MAX) {
+  if (b.bat >= BAT_MAX || campoBatLock(b)) {
     b.chg = 0;
     return;
   }
@@ -713,7 +720,7 @@ function charge(b, dt, still) {
     b.chg -= per;
     b.bat = Math.min(BAT_MAX, b.bat + 10);
     if (b === team[active] && pAvail) {
-      pop(b.x, b.y - 14, '+10S SOLE', '#ffe03c');
+      pop(b.x, b.y - 14, '+10S NYX', '#b48cff'); // di notte niente sole: la carica e' NYX
       sfx('charge');
     }
   }
@@ -822,6 +829,10 @@ function endNyx(p, why) {
 function switchBiker(home) {
   if (team[active].nyx) {
     msg('NYX E ATTIVA: NON PUOI CAMBIARE BIKER', '#ff3df2');
+    return;
+  }
+  if (campoLocked(team[active])) {
+    msg('NOVA CARICA IL CAMPO NYX: NON PUOI CAMBIARE BIKER', '#b48cff');
     return;
   }
   const n = nextAvail(active);
@@ -1303,15 +1314,22 @@ const SHOP_ACT = {
     },
   },
   nasa: {
-    hint: p =>
+    hint: p => (nasaExtras(p).length ? 'MENU CAMPO NYX' : SHOP_ACT.nasa.baseHint(p)),
+    use(p) {
+      const ex = nasaExtras(p);
+      if (!ex.length) return SHOP_ACT.nasa.base(p);
+      const h = SHOP_ACT.nasa.baseHint(p);
+      openNasaMenu(p, { t: h.replace(/^!/, ''), act: h[0] === '!' ? null : () => SHOP_ACT.nasa.base(team[active]) });
+    },
+    baseHint: p =>
       novaOff()
         ? 'LIBERA NOVA ' + NOVA_FREE_COST + '$'
         : p && p.i === AKIRA
-        ? advRadar
-          ? '!RADAR AVANZATO GIA ATTIVO (' + K('radar') + ' X3)'
-          : 'RADAR AVANZATO ' + ADV_RADAR_COST + '$ (TUTTO IL TEAM)'
-        : 'SCUDO ANTI-XENO 500$',
-    use(p) {
+          ? advRadar
+            ? '!RADAR AVANZATO GIA ATTIVO (' + K('radar') + ' X3)'
+            : 'RADAR AVANZATO ' + ADV_RADAR_COST + '$ (TUTTO IL TEAM)'
+          : 'SCUDO ANTI-XENO 500$',
+    base(p) {
       // veloce: la NASA libera Nova se non e' disponibile
       if (novaOff()) {
         if (money < NOVA_FREE_COST) return msg('SERVONO ' + NOVA_FREE_COST + '$ PER LIBERARE NOVA', '#ff4d6d');
@@ -1698,7 +1716,7 @@ function updatePlayer(p, dt) {
     const boost = p.nitroT > 0 ? 2 : 1,
       maxV = speedOf(p) * boost,
       acc = maxV * 1.3,
-      can = p.bat > 0;
+      can = p.bat > 0 || campoBatLock(p);
     // spada laser: tenendo premuto l'attacco la moto frena fino a fermarsi, poi carica
     const laser = p.wpn && p.wpn.k === 'laser',
       holding = laser && atk && p.cd <= 0;
@@ -1738,11 +1756,11 @@ function updatePlayer(p, dt) {
         addSkid(p.x, p.y, p.a, '#0b0910');
       else if (p.nitroT > 0 && p.v > 40) addSkid(p.x, p.y, p.a, '#1d5a78');
     }
-    if (Math.abs(p.v) > 4 && !p.nyx) {
+    if (Math.abs(p.v) > 4 && !p.nyx && !campoBatLock(p)) {
       p.bat = Math.max(0, p.bat - dt);
       p.chg = 0;
       if (p.bat <= 0 && !p.batWarn) {
-        msg('BATTERIA SCARICA! FERMO AL SOLE O ' + K('mount') + ' PER SCENDERE', '#ff4d6d');
+        msg('BATTERIA SCARICA! FERMATI PER LA CARICA NYX O ' + K('mount') + ' PER SCENDERE', '#ff4d6d');
         p.batWarn = true;
       }
     }
@@ -2062,9 +2080,9 @@ function updateMate(b, dt) {
         b.y += (dy / d) * sp;
         b.v = speedOf(b);
       }
-      b.bat = Math.max(0, b.bat - dt);
+      if (!b.campoCall) b.bat = Math.max(0, b.bat - dt); // richiamati da Nova: rientrano comunque
       b.chg = 0;
-      if (b.bat <= 0 && b.status === 'returning') {
+      if (b.bat <= 0 && b.status === 'returning' && !b.campoCall) {
         b.status = 'idle';
         b.waitT = 0;
         b.path = null;
@@ -2350,7 +2368,10 @@ function update(dt) {
     xenoFullT = nyxOn() ? Math.max(1, xenoFullT - dt) : xenoFullT - dt;
   } else xenoFullT = null;
   if (enemies.length < 3) lowT += dt;
-  else lowT = 0;
+  else {
+    if (lowT > 0) lowBroken(lowT); // uscita senza vittoria: sveglie del Campo Nyx alla NASA
+    lowT = 0;
+  }
   if (ap && ap.i === 5 && !ap.nyx && churchCD <= 0 && state === 'play') {
     const ch = shops.find(s => s.type === 'church');
     if (ch && !shopOff(ch) && dist(pBody.x, pBody.y, ch.x, ch.y) < 32) {
@@ -2440,6 +2461,7 @@ function update(dt) {
     if (meta.novaOffAt == null) meta.novaOffAt = meta.gameT;
     else if (meta.gameT - meta.novaOffAt >= NOVA_BACK_T) novaBack('SONO PASSATE 2 ORE: NOVA E DI NUOVO DISPONIBILE');
   } else if (meta.novaOffAt != null) meta.novaOffAt = null;
+  updateCampo(ap, dt);
   if (meta.tut) updateTutorial(ap, dt);
   if (ap && ap.hp <= 0) defeat();
   updateStadium(dt);

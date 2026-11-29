@@ -85,6 +85,8 @@ function statusTxt(b) {
       ];
     case 'car':
       return ["SULL'AUTO NERA", '#b48cff'];
+    case 'darkrun':
+      return ["RIPORTA L'AUTO NERA", '#b48cff'];
     case 'garage':
       return ['IN RIMESSA', '#3cf2ff'];
     case 'idle':
@@ -129,6 +131,8 @@ function statusShort(b) {
         b.nyx ? '#ff3df2' : inDark(b) ? '#b48cff' : '#5cff7a',
       ];
     case 'car':
+      return ['AUTO NERA', '#b48cff'];
+    case 'darkrun':
       return ['AUTO NERA', '#b48cff'];
     case 'garage':
       return ['RIMESSA', '#3cf2ff'];
@@ -272,8 +276,9 @@ function drawHUD() {
   const still = p.onFoot || Math.abs(p.v) < 4,
     gar = inGarage(p.x, p.y),
     per = gar ? (superBat ? 10 : 15) : 30;
-  icon('sun', 9, 37, '#ffe03c');
-  bar(18, 40, 16, 3, still && p.bat < BAT_MAX ? p.chg / per : 0, '#ffe03c');
+  // di notte le moto non si ricaricano col sole: etichetta NYX
+  txt('NYX', 9, 36, '#b48cff');
+  bar(9, 43, 24, 2, still && p.bat < BAT_MAX && !campoBatLock(p) ? p.chg / per : 0, '#b48cff');
   if (gar) txt(superBat ? 'X3' : 'X2', 10, 47, '#ff3df2');
   if (p.medOn && blink(2)) txt('+', 26, 47, '#5cff7a');
   let line,
@@ -506,6 +511,22 @@ function drawHUD() {
   }
   if (truceOn()) {
     strip('TREGUA DI NYX ' + fmt(truceT) + ' - NESSUNO ATTACCA', AX, ay, '#c6ff3a');
+    ay += 12;
+  }
+  const ct =
+    campo.phase === 'charge'
+      ? 'CAMPO NYX ' + fmt(campo.t) + ' / ' + fmt(CAMPO_CHARGE) + ' - NOVA IN MOTO, NON SCENDERE'
+      : campo.phase === 'back'
+        ? 'CAMPO NYX CARICO: NOVA TORNA IN RIMESSA'
+        : campo.phase === 'gather'
+          ? 'CAMPO NYX: NOVA ASPETTA I BIKER (' + campo.calls.filter(i => team[i].campoCall).length + ')'
+          : null;
+  if (ct) {
+    strip(ct, AX, ay, '#b48cff');
+    ay += 12;
+  }
+  if (wakes > 0 && !meta.tut) {
+    strip('SVEGLIE DEL CAMPO NYX: ' + wakes + ' (CENTRO NASA, ' + WAKE_COST + '$)', AX, ay, '#ff3df2');
     ay += 12;
   }
   if (stad) {
@@ -1021,7 +1042,10 @@ function drawPause() {
     ['NEGOZIO: RAPINA A PIEDI 30-120$ - DANNI 10/20/30/40/60 - FA SALIRE LA RABBIA', '#ffe03c'],
     ['CHIESA: NESSUN NUOVO XENO PER 10 MIN (OGNI 60 MIN)', '#e6e0ff'],
     ["COMMISSARIATO: PORTA UN'AUTO DELLA POLIZIA - 30% CATTURANO 10 XENO, ALTRIMENTI ARRESTO 5 MIN", '#3a7bff'],
-    ['CENTRO NASA: SCUDO ANTI ARMI XENO 500$ - DURA 20 MIN DAL PRIMO COLPO', '#9fd4ff'],
+    [
+      'NASA: SCUDO 500$ (20 MIN) - NOVA GIA NYX, DALLE 23:00: CAMPO NYX 2500$ (MOTO X1.2) - SVEGLIA 1000$ (+15 MIN)',
+      '#9fd4ff',
+    ],
     ['OSPEDALE: RICOVERO GRATIS +10 VITA/MIN - UN BIKER ALLA VOLTA', '#ff4d6d'],
     ['NEGOZIO MOTO: 5000$ VELOCITA X1.6 PERMANENTE (CASPIAN X1.2) - ARMERIA: 10000$ SECONDA ARMA', '#ff6ec7'],
     ['OSPEDALE: 3 FARMACI DONATI DA 2 BIKER DIVERSI = +25 VITA MAX AL TEAM (FINO A 250)', '#5cff7a'],

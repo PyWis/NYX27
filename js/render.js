@@ -615,7 +615,8 @@ function drawWorld(cx, cy, dt) {
       b.status === 'medbay' ||
       b.status === 'fetch' ||
       b.status === 'waitamb' ||
-      b.status === 'car';
+      b.status === 'car' ||
+      b.status === 'darkrun';
     drawVeh(empty ? b.sprE : b.spr, b.x, b.y, b.a);
     if (b.status === 'idle') {
       lab(b.name, b.x, b.y - 18, b.ui);
@@ -643,7 +644,7 @@ function drawWorld(cx, cy, dt) {
                   ? 'IN CURA'
                   : b.status === 'fetch'
                     ? 'ASPETTA'
-                    : b.status === 'car'
+                    : b.status === 'car' || b.status === 'darkrun'
                       ? 'AUTO NERA'
                       : b.outR,
         b.x,

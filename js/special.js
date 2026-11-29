@@ -129,7 +129,7 @@ function navTo(e, x, y, spd, dt) {
   steerTo(e, q.x, q.y, spd, dt);
   return false;
 }
-const xenoSpd = e => BASE * 0.85 * (e.spd > 1 ? 1.75 : 1) * (e.mul || 1);
+const xenoSpd = e => BASE * 0.85 * (e.spd > 1 ? 1.75 : 1) * (e.mul || 1) * xenoCampo(e);
 // movimento speciale: true se ha gia' gestito lo Xeno in questo passo
 function specialMove(e, dt) {
   if (e.kind === 'silver') {

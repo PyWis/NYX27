@@ -7,7 +7,8 @@
 //  - si sale a piedi, in due: la vita si somma, chi guida spara con l'auto (2 colpi),
 //    l'altro spara da solo con le doppie pistole
 //  - 8 minuti di autonomia; si ricarica in 8 minuti a Times Square, 1 ora altrove
-//  - Caspian puo' guidarla solo per riportarla a Times Square
+//  - Caspian puo' riportarla a Times Square: salito in auto non e' giocabile (si gioca con
+//    un altro biker), la guida da solo fino a Times Square e poi recupera a piedi la sua moto
 // =====================================================================
 const ATLAS = 1,
   SEL = 4,
@@ -131,7 +132,7 @@ function darkDone() {
 }
 
 // ---------- salire e scendere ----------
-const nearDark = b => darkReady() && !dark.crew && dark.driver < 0 && dist(dark.x, dark.y, b.x, b.y) < 22;
+const nearDark = b => darkReady() && !dark.crew && !dark.cas && dark.driver < 0 && dist(dark.x, dark.y, b.x, b.y) < 22;
 // il compagno deve aspettare vicino all'auto (TAB) oppure in rimessa se l'auto e' a Times Square
 function mateReady(p) {
   const m = team[mateOf(p.i)];
@@ -153,15 +154,11 @@ function darkHint(p) {
 function useDark(p) {
   const h = darkHint(p);
   if (h[0] === '!') return msg(h.slice(1), '#b48cff');
+  if (p.i === 2) return casDrive(p);
   p.inCar = dark;
   p.walkPath = null;
   dark.v = 0;
   dark.driver = p.i;
-  if (p.i === 2) {
-    dark.crew = null;
-    sfx('mount');
-    return msg("CASPIAN GUIDA L'AUTO NERA: PORTALA A TIMES SQUARE", '#f2f2f2');
-  }
   const m = mateReady(p);
   dark.crew = [p.i, m.i];
   dark.hp = p.hp + m.hp; // insieme la vita si somma
@@ -299,14 +296,71 @@ function driveDark(p, dt, thr, brk, st, atk) {
     shootPair(c.x + Math.cos(c.a) * 13, c.y + Math.sin(c.a) * 13, c.a, CAR_WPN, CAR_WPN.dmg, '#c6ff3a', 5);
     sfx('shoot');
   }
-  // Caspian: arrivato a Times Square la lascia li' e torna a piedi alla sua moto
-  if (!c.crew && p.i === 2 && inSquare(c.x, c.y)) {
-    c.v = 0;
-    emptyDark(true);
-    msg('AUTO NERA A TIMES SQUARE: CASPIAN TORNA ALLA MOTO E POI IN RIMESSA', '#f2f2f2');
+  if (hit('mount')) emptyDark(true);
+}
+// ---------- Caspian riporta l'auto nera a Times Square (non giocabile) ----------
+function casDrive(p) {
+  p.walkPath = null;
+  p.onFoot = false; // la moto resta dov'e' (p.x, p.y)
+  p.v = 0;
+  p.nitroT = 0;
+  p.status = 'darkrun';
+  p.px = dark.x;
+  p.py = dark.y;
+  dark.crew = null;
+  dark.driver = -1;
+  dark.v = 0;
+  dark.cas = true;
+  dark.cpath = null;
+  sfx('mount');
+  msg("CASPIAN RIPORTA L'AUTO NERA A TIMES SQUARE: ORA NON E GIOCABILE", '#f2f2f2');
+  leaveActive();
+}
+function updateCas(dt) {
+  const b = team[2];
+  if (!b || b.status !== 'darkrun') {
+    dark.cas = false;
+    dark.cpath = null;
     return;
   }
-  if (hit('mount')) emptyDark(true);
+  const m = squareMark();
+  if (!dark.cpath) {
+    const s0 = nearestNodeLOS(dark.x, dark.y),
+      t0 = nearestNodeLOS(m ? m.x : garage.cx, m ? m.y : garage.cy);
+    dark.cpath = (dijkstra(s0, t0) || []).map(i => ({ x: nodes[i].x, y: nodes[i].y }));
+    if (m) dark.cpath.push({ x: m.x, y: m.y });
+    dark.cpi = 0;
+  }
+  const q = dark.cpath[dark.cpi];
+  if (q && !inSquare(dark.x, dark.y)) {
+    const dx = q.x - dark.x,
+      dy = q.y - dark.y,
+      d = Math.hypot(dx, dy),
+      sp = BASE * 1.5 * dt;
+    if (d > 0.5) dark.a += clamp(angDiff(Math.atan2(dy, dx), dark.a), -6 * dt, 6 * dt);
+    if (d <= sp) {
+      dark.x = q.x;
+      dark.y = q.y;
+      dark.cpi++;
+    } else {
+      dark.x += (dx / d) * sp;
+      dark.y += (dy / d) * sp;
+    }
+    dark.v = BASE * 1.5;
+    b.px = dark.x;
+    b.py = dark.y;
+    return;
+  }
+  // arrivato: lascia l'auto e torna a piedi alla sua moto, poi rientra in rimessa
+  dark.v = 0;
+  dark.cas = false;
+  dark.cpath = null;
+  const s = darkSide(0);
+  b.px = s.x;
+  b.py = s.y;
+  startFetch(b, s.x, s.y, true);
+  b.homeAfter = true;
+  msg('AUTO NERA A TIMES SQUARE: CASPIAN TORNA A PIEDI ALLA MOTO', '#f2f2f2');
 }
 // il compagno a bordo spara da solo con le doppie pistole allo Xeno piu' vicino
 function gunnerFire(dt) {
@@ -341,6 +395,7 @@ function updateDark(dt) {
     if (dark.t <= 0) darkDone();
     return;
   }
+  if (dark.cas) updateCas(dt);
   const driving = dark.driver >= 0 && dark.driver === active && state === 'play';
   if (driving && dark.crew) gunnerFire(dt);
   // ferma si ricarica: 8 minuti a Times Square, 1 ora altrove
@@ -363,6 +418,7 @@ function drawDark(vis) {
   if (!vis(dark.x, dark.y)) return;
   drawVeh(darkSpr, dark.x, dark.y, dark.a);
   if (dark.driver >= 0) return;
+  if (dark.cas) return lab('CASPIAN', dark.x, dark.y - 16, '#f2f2f2');
   if (dark.crew) lab('ATLAS E SEL A BORDO', dark.x, dark.y - 16, '#b48cff');
   else if (pAvail && dist(dark.x, dark.y, pBody.x, pBody.y) < 90) {
     const p = team[active];
@@ -383,6 +439,16 @@ function loadDark(d) {
   dark.gcd = 0;
   dark.crew = dark.crew || null;
   if (dark.driver == null) dark.driver = -1;
+  dark.cpath = null;
+  // vecchi salvataggi: Caspian al volante ora la riporta da solo
+  if (dark.driver === 2 && !dark.crew && team[2]) {
+    team[2].status = 'darkrun';
+    team[2].inCar = null;
+    team[2].onFoot = false;
+    dark.driver = -1;
+    dark.cas = true;
+  }
+  if (dark.cas && (!team[2] || team[2].status !== 'darkrun')) dark.cas = false;
   if (dark.driver >= 0) {
     const b = team[dark.driver];
     if (b && b.status === 'active') {
