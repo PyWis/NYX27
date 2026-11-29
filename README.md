@@ -25,7 +25,7 @@ che ricarica le batterie e una regola sola. **Arrivare vivi alle 06:00.**
   sull'asfalto bagnato.
 - **Otto biker, otto modi di giocare.** Pistole, doppie spade, frusta, pugni nudi, una moto doppia velocità
   e una dea della notte nascosta. Più due nuovi arrivi (vedi sotto).
-- **Batterie solari, non benzina.** Ogni moto si scarica guidando e si ricarica ferma. Decidi tu quando
+- **Batterie NYX, non benzina.** Di notte il sole non c'è: ogni moto si scarica guidando e si ricarica ferma con la carica NYX. Decidi tu quando
   correre, quando fermarti e quando passare il comando a un altro biker.
 - **Una città che reagisce.** Rapina un negozio e il negoziante risponde. Esagera e arriva la polizia.
   Abbatti gli agenti, ruba la volante e portala in rimessa per incassare.
@@ -132,6 +132,13 @@ insieme (vedi `FUNZIONI.md`, §8).
   (vanno comunque a recuperare la loro moto).
 - **Melanie dai meccanici:** a piedi ruba le batterie elettriche (-50 vita a furto). Se rapina tutti i meccanici
   entro 30 minuti le batterie di tutto il team durano 5 minuti e la ricarica in rimessa diventa x3.
+- **Nova al centro NASA (Campo Nyx):** dalle 23:00, se Nova è già stata Nyx, compra la trasmissione a **Campo Nyx**
+  (2500$) e la carica andando in moto 10 minuti senza scendere (batteria bloccata, niente cambio biker). Al rientro
+  richiama tutti i biker, anche quelli bloccati fuori, e regala a tutte le moto **x1,2**.
+- **Sveglia del Campo Nyx:** uscendo senza vittoria dai 30 minuti sotto quota 3 dopo almeno 5 minuti, si guadagna
+  una sveglia ogni 5 minuti resistiti: al centro NASA (1000$) porta avanti tutti i timer di 15 minuti senza nuovi Xeno.
+- **Caspian e l'auto nera:** salito in auto non si può cambiare biker finché non l'ha riportata a Times Square e
+  ha recuperato a piedi la sua moto.
 
 ## Lo stadio di baseball
 

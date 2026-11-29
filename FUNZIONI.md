@@ -96,10 +96,10 @@ Si parte scegliendo un biker. Gli altri aspettano in rimessa e prendono il coman
 |---|---|---|---|---|
 | **Zephyr** (leader) | rossa | Pistola: 10 danni, ricarica 0,6 s, lunga gittata | 2 | Può richiamare tutti dalla rimessa; centro alieni |
 | **Atlas** | verde | Doppia spada: 3 danni, raggio 26, ricarica 0,3 s | 2 | **Doppie pistole** (5000$); **auto nera** con Sel |
-| **Caspian** | bianca | nessuna | 3 | Moto **x2**; notte veloce (vedi §11); **BLOCK** dalla rimessa; riporta l'auto nera a Times Square |
+| **Caspian** | bianca | nessuna | 3 | Moto **x2**; notte veloce (vedi §11); **BLOCK** dalla rimessa; riporta l'auto nera a Times Square (bloccato finché non recupera la moto) |
 | **Vesper** (leader) | blu | Pistola rapida: 8 danni, ricarica 0,3 s, gittata corta | 2 | Può richiamare tutti; centro alieni; matrimonio |
 | **Sel** | nera e viola | Frusta: 4 danni, raggio 44, ricarica 0,5 s | 2 | **Doppie pistole** (5000$); **auto nera** con Atlas |
-| **Nova** | rosa | nessuna | 1 | Diventa **Nyx** in chiesa; **tregua** al centro alieni |
+| **Nova** | rosa | nessuna | 1 | Diventa **Nyx** in chiesa; **tregua** al centro alieni; **Campo Nyx** al centro NASA |
 | **Akira** | arancione | Spada laser: colpo mortale, raggio 36, carica 1 s | 2 | **Radar avanzato** al centro NASA |
 | **Melanie** | gialla | nessuna | 2 | Scudo laser, moto x1,5, rapina furtiva, **RAPINALI TUTTI!**, **colpo delle batterie** |
 
@@ -113,9 +113,9 @@ poi colpisce a morte tutto quello che ha intorno (Xeno e agenti).
 
 ## 4. Guida, batteria e vita
 
-- **Batteria solare:** 3:00 di autonomia (5:00 dopo il colpo delle batterie di Melanie). Si scarica solo quando la moto si muove.
+- **Batteria (carica NYX):** di notte le moto non si ricaricano col sole: la ricarica da fermo ha l'etichetta **NYX**. 3:00 di autonomia (5:00 dopo il colpo delle batterie di Melanie). Si scarica solo quando la moto si muove.
 - **Ricarica da fermo:** +10 secondi ogni 30 secondi fermo in strada, ogni 15 secondi in rimessa (x2; ogni 10 secondi, x3, dopo il colpo delle batterie).
-- Con la batteria a zero la moto non accelera: fermati al sole o scendi a piedi.
+- Con la batteria a zero la moto non accelera: fermati per la carica NYX o scendi a piedi.
 - **A piedi:** si cammina e si tira di pugni. Per risalire devi tornare vicino alla moto.
 - **Vita:** 100 di base (si alza fino a 250 con le donazioni in ospedale). In rimessa si recuperano +2 di vita al minuto.
 
@@ -158,6 +158,8 @@ Il comando passa al biker disponibile successivo. Se non ce n'è nessuno si aspe
 | Seconda arma | Armeria | 10000$ | L'arma di un collega, si cambia con Q. |
 | Doppie pistole | Armeria (solo Atlas e Sel) | 5000$ a testa | **Solo per l'auto nera**, non si usano in moto: a bordo il compagno spara 2 colpi da 5 danni ogni 0,4 s. Finché l'auto nera non è stata fatta Atlas e Sel in armeria comprano solo queste; dopo possono comprare una seconda arma qualsiasi (10000$) da usare in moto. |
 | Obbligazione | Banca | 1000$ | +40$ al minuto per 30 minuti. |
+| Trasmissione a Campo Nyx | Centro NASA (solo Nova, dalle 23:00) | 2500$ | Tutte le moto x1,2 (vedi §8). |
+| Sveglia del Campo Nyx | Centro NASA | 1000$ | Tutti i timer avanti di 15 minuti, senza nuovi Xeno (vedi §8). |
 | Radar avanzato | Centro NASA (solo Akira) | 10000$ | Per tutto il team (vedi §8). |
 
 ---
@@ -191,7 +193,7 @@ Ci si interagisce con **E**.
 |---|---|
 | **Chiesa** | Nessun nuovo Xeno per 10 minuti (ogni ora). Zephyr presente e poi Vesper: **matrimonio** (10000$, **tutte le moto** del team vanno x1,2). Zephyr lasciato in chiesa (Tab) aspetta Vesper senza tornare in rimessa; il matrimonio si fa anche mentre la chiesa è in attesa della prossima preghiera. Nova che ci arriva diventa **Nyx**. |
 | **Commissariato** | Cauzione 1000$ per liberare un arrestato. Auto della polizia rubata (vedi sopra). **Melanie:** lista della rabbia e RAPINALI TUTTI! |
-| **Centro NASA** | Scudo anti-Xeno 500$. **Akira:** solo radar avanzato 10000$. **Caspian:** notte veloce. |
+| **Centro NASA** | Scudo anti-Xeno 500$. **Akira:** solo radar avanzato 10000$. **Caspian:** notte veloce. **Nova:** trasmissione a Campo Nyx. **Tutti:** sveglie del Campo Nyx. Se c'è un'offerta del Campo Nyx, E apre un menu. |
 | **Ospedale** | Ricovero gratis, +10 vita al minuto, un biker alla volta. 3 farmaci donati da 2 biker diversi danno +25 vita massima a tutto il team (fino a 250). |
 | **Negozio moto** | Moto x1,6 (Caspian x1,2) per 5000$. |
 | **Armeria** | Seconda arma per 10000$ (Atlas e Sel: prima le **doppie pistole** per 5000$, solo per l'auto nera; fatta l'auto, una seconda arma qualsiasi). Due biker qualsiasi (anche Zephyr e Vesper) che arrivano **in coppia** si **allenano** insieme: +2 danni ad armi e pugni. Il primo resta fermo davanti all'armeria, il secondo arriva e preme E. |
@@ -251,8 +253,29 @@ Ogni 15 minuti un negozio cerca un corriere. Prendi il pacco e consegnalo al neg
   **Shift + Tab:** scendono e vanno a piedi alle moto.
 - **Richiamo (R)** di Zephyr o Vesper: Atlas e Sel scendono dall'auto e vanno **a piedi alle loro moto**.
 - **Caspian** può guidarla (senza armi) **solo per riportarla a Times Square**: arrivato lì la lascia,
-  torna a piedi alla sua moto e la riporta in rimessa.
+  torna a piedi alla sua moto e la riporta in rimessa. Da quando sale in auto **non si può cambiare biker**
+  (né Tab né Shift + Tab) finché non ha portato l'auto a Times Square e recuperato a piedi la moto;
+  non può scendere per strada (Z) se l'auto non è scarica.
 - Se a bordo la vita arriva a 0, chi guida subisce la sorte normale e il compagno scende con 1 di vita.
+
+### Trasmissione a Campo Nyx (Nova al centro NASA)
+- Dalle **23:00**, se Nova si è trasformata in **Nyx almeno una volta**, Nova al centro NASA compra
+  la trasmissione a **Campo Nyx** per **2500$** (una sola per partita).
+- Poi deve **caricarla** andando in moto per **10 minuti** (il tempo conta solo in movimento) **senza scendere**:
+  non si può cambiare biker e la **batteria della moto è bloccata** (non scende e non si ricarica).
+  Se scende, sale su un'auto o va fuori gioco la carica riparte da zero.
+- Carico il campo, **al rientro in rimessa** Nova **richiama tutti i biker** in strada, anche quelli bloccati fuori
+  (BLOCK di Caspian, batteria scarica, Atlas e Sel sull'auto nera): rientrano senza consumare batteria.
+- Quando sono arrivati tutti Nova dice che ha **un regalo per i suoi amici più fedeli**: la trasmissione a
+  Campo Nyx velocizza **tutte le moto x1,2** (si somma al matrimonio).
+
+### Sveglia del Campo Nyx (centro NASA)
+- Si guadagna resistendo nel periodo dei **30 minuti con meno di 3 Xeno**: se se ne esce **senza la vittoria**
+  dopo almeno **5 minuti**, si ottiene **una sveglia ogni 5 minuti** resistiti (calcolate all'uscita).
+- Ogni sveglia si compra al centro NASA per **1000$** (da qualsiasi biker, non durante la missione stadio).
+- **Effetto:** tutti i timer vanno avanti di **15 minuti di gioco** (orologio della notte, ricariche, cure, fuori gioco,
+  catture, cooldown, scudi, missioni, Xeno Silver e assedio del Gold...), **senza far nascere nuovi Xeno**
+  (il prossimo rinforzo resta dov'era). Gli Xeno restano fermi dove sono.
 
 ### Radar avanzato (Akira al centro NASA)
 - Costa **10000$** e vale per **tutto il team**. Akira al centro NASA può comprare solo questo.
@@ -351,7 +374,7 @@ I biker possono entrarci con la moto o a piedi.
 
 ## 12. Interfaccia e opzioni
 
-- **HUD:** ritratto, vita, batteria, carica solare, farmaci, nitro, scudo, arma.
+- **HUD:** ritratto, vita, batteria, carica NYX, farmaci, nitro, scudo, arma.
   Barra in alto: ora, Xeno in città, prossimo rinforzo, soldi, abbattimenti, polizia, farmaci in rimessa, obbligazioni.
 - **Bussola:** Xeno più vicino, rapitore, missione, Xeno Gold, radar.
 - **Minimappa** e **mappa grande (G)** con negozi, edifici unici, polizia, Xeno speciali, edifici fuori uso,

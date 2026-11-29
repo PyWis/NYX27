@@ -140,7 +140,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     }, st);
   for (const st of ['out', 'captured', 'hosp']) {
     r = await novaOutTest(st);
-    ok(r.before === st && r.after === 'garage' && r.hp >= 30, 'veloce: Nova ' + st + ' torna disponibile dopo 2 ore di orologio', r);
+    ok(
+      r.before === st && r.after === 'garage' && r.hp >= 30,
+      'veloce: Nova ' + st + ' torna disponibile dopo 2 ore di orologio',
+      r,
+    );
   }
   r = await ev(() => {
     newGame(0, 'fast');
@@ -216,6 +220,177 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok(r.st === 'fetch' && r.still && r.dx < 1, 'TAB a piedi: il biker resta dove era e va verso la moto', r);
   ok(r.mid === 'fetch' && r.moved > 20, 'TAB a piedi: cammina verso la moto', r);
   ok(['garage', 'idle'].includes(r.end) && !r.onFoot, 'TAB a piedi: arrivato, ha recuperato la moto', r);
+
+  console.log("Caspian e l'auto nera");
+  r = await ev(() => {
+    newGame(2, 'classic');
+    resetWeather();
+    respawnT = 1e9;
+    enemies.length = 0;
+    const p = team[active];
+    dismount(p);
+    dark = {
+      phase: 'ready',
+      x: p.fx,
+      y: p.fy,
+      a: 0,
+      v: 0,
+      bat: DARK_BAT,
+      hp: 0,
+      crew: null,
+      driver: -1,
+      cd: 0,
+      gcd: 0,
+    };
+    useDark(p);
+    const inCar = inDark(p);
+    switchBiker(false);
+    const lockedCar = active === 2;
+    const m = squareMark();
+    dark.x = m.x;
+    dark.y = m.y;
+    update(STEP);
+    const walking = p.onFoot && !p.inCar;
+    switchBiker(false);
+    const lockedFoot = active === 2;
+    p.fx = p.x + 2;
+    p.fy = p.y;
+    p.walkPath = [{ x: p.x, y: p.y }];
+    p.wpi = 0;
+    for (let i = 0; i < 60; i++) update(STEP);
+    const free = !p.casDark && !p.onFoot;
+    switchBiker(false);
+    return { inCar, lockedCar, walking, lockedFoot, free, after: active };
+  });
+  ok(r.inCar && r.lockedCar, "Caspian sull'auto nera non si puo cambiare", r);
+  ok(r.walking && r.lockedFoot, 'Caspian lascia l auto a Times Square e torna a piedi, sempre bloccato', r);
+  ok(r.free && r.after !== 2, 'recuperata la moto si puo cambiare biker', r);
+
+  console.log('carica NYX (niente sole di notte)');
+  r = await ev(() => {
+    newGame(0, 'classic');
+    resetWeather();
+    const p = team[active];
+    p.bat = 10;
+    p.chg = 29.99;
+    p.v = 0;
+    pops.length = 0;
+    update(STEP);
+    return { bat: p.bat, lab: pops.map(q => q.t) };
+  });
+  ok(r.bat === 20 && r.lab.includes('+10S NYX'), "la ricarica da fermo ha l'etichetta NYX", r);
+
+  console.log('Campo Nyx');
+  r = await ev(() => {
+    newGame(5, 'classic');
+    resetWeather();
+    respawnT = 1e9;
+    enemies.length = 0;
+    const p = team[active];
+    const early = nasaExtras(p).length;
+    meta.gameT = 5 * 3600; // 23:00
+    const noNyx = nasaExtras(p).length;
+    campo.nyxOnce = true;
+    const offer = nasaExtras(p).map(i => i.t);
+    money = 3000;
+    buyCampo(p);
+    const ph = campo.phase,
+      m = money;
+    switchBiker(false);
+    const locked = active === NOVA;
+    p.bat = 50;
+    for (let i = 0; i < 601 * 120 && campo.phase === 'charge'; i++) {
+      p.v = 60;
+      p.hp = maxHP;
+      update(STEP);
+    }
+    return { early, noNyx, offer, ph, m, locked, after: campo.phase, bat: p.bat };
+  });
+  ok(r.early === 0 && r.noNyx === 0, 'Campo Nyx: solo dalle 23:00 e se Nova e gia stata Nyx', r);
+  ok(
+    r.offer.some(t => /CAMPO NYX 2500/.test(t)) && r.ph === 'charge' && r.m === 500,
+    'Campo Nyx: Nova lo compra alla NASA per 2500$',
+    r,
+  );
+  ok(r.locked, 'Campo Nyx: durante la carica non si cambia biker', r);
+  ok(r.after === 'back' && r.bat === 50, 'Campo Nyx: 10 minuti in moto con la batteria bloccata', r);
+  r = await ev(() => {
+    const p = team[NOVA];
+    const far = nodes.find(n => dist(n.x, n.y, garage.cx, garage.cy) > 500);
+    for (const i of [1, 3]) {
+      const b = team[i];
+      b.status = 'idle';
+      b.x = far.x;
+      b.y = far.y;
+      b.bat = 0;
+      b.waitT = 1e6;
+    }
+    blockT = 1800; // BLOCK di Caspian: nessuno rientra da solo
+    const v0 = speedOf(team[1]);
+    p.x = garage.cx;
+    p.y = garage.cy;
+    p.v = 0;
+    update(STEP);
+    const calls = campo.calls.slice();
+    for (let i = 0; i < 300 * 120 && campo.phase === 'gather'; i++) {
+      p.hp = maxHP;
+      update(STEP);
+    }
+    return { calls, ph: campo.phase, s1: team[1].status, s3: team[3].status, k: speedOf(team[1]) / v0 };
+  });
+  ok(r.calls.includes(1) && r.calls.includes(3), 'Campo Nyx: al rientro Nova richiama tutti, anche col BLOCK', r);
+  ok(
+    r.ph === 'done' && r.s1 === 'garage' && r.s3 === 'garage',
+    'Campo Nyx: i biker rientrano anche con la batteria scarica',
+    r,
+  );
+  ok(Math.abs(r.k - 1.2) < 1e-9, 'Campo Nyx: tutte le moto x1,2', r);
+
+  console.log('Sveglia del Campo Nyx');
+  r = await ev(() => {
+    newGame(0, 'classic');
+    resetWeather();
+    respawnT = 1e9;
+    enemies.length = 3;
+    lowT = 4 * 60;
+    update(STEP);
+    const few = wakes;
+    lowT = 11 * 60 + 5;
+    update(STEP);
+    const got = wakes;
+    enemies.length = 2;
+    const offer = nasaExtras(team[active]).some(i => /SVEGLIA/.test(i.t));
+    money = 1000;
+    respawnT = 37;
+    churchCD = 1000;
+    const b = team[1];
+    b.status = 'out';
+    b.outR = 'FERITO';
+    b.outT = 1000;
+    const g0 = meta.gameT,
+      n0 = enemies.length;
+    buyWake();
+    return {
+      few,
+      got,
+      offer,
+      dg: meta.gameT - g0,
+      n: enemies.length - n0,
+      rt: respawnT,
+      ch: churchCD,
+      out: b.outT,
+      w: wakes,
+      money,
+    };
+  });
+  ok(r.few === 0 && r.got === 2, 'Sveglia: una ogni 5 minuti resistiti, uscendo senza vittoria', r);
+  ok(r.offer && r.money === 0 && r.w === 1, 'Sveglia: si compra alla NASA per 1000$', r);
+  ok(
+    Math.abs(r.dg - 900) < 1 && r.ch === 100 && Math.abs(r.out - 100) < 1,
+    'Sveglia: tutti i timer avanti di 15 minuti',
+    r,
+  );
+  ok(r.n === 0 && r.rt === 37, 'Sveglia: nessun nuovo Xeno', r);
 
   console.log('rivincita x2');
   r = await ev(() => readReplay());

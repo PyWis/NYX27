@@ -7,7 +7,8 @@
 //  - si sale a piedi, in due: la vita si somma, chi guida spara con l'auto (2 colpi),
 //    l'altro spara da solo con le doppie pistole
 //  - 8 minuti di autonomia; si ricarica in 8 minuti a Times Square, 1 ora altrove
-//  - Caspian puo' guidarla solo per riportarla a Times Square
+//  - Caspian puo' guidarla solo per riportarla a Times Square: salito in auto non si puo'
+//    cambiare biker finche' non l'ha riportata e non ha recuperato a piedi la sua moto
 // =====================================================================
 const ATLAS = 1,
   SEL = 4,
@@ -159,8 +160,10 @@ function useDark(p) {
   dark.driver = p.i;
   if (p.i === 2) {
     dark.crew = null;
+    p.casDark = true; // bloccato su Caspian finche' non riporta l'auto e recupera la moto
     sfx('mount');
-    return msg("CASPIAN GUIDA L'AUTO NERA: PORTALA A TIMES SQUARE", '#f2f2f2');
+    msg("CASPIAN GUIDA L'AUTO NERA: PORTALA A TIMES SQUARE", '#f2f2f2');
+    return msg('FINCHE NON RECUPERA LA SUA MOTO NON PUOI CAMBIARE BIKER', '#c9c2e6');
   }
   const m = mateReady(p);
   dark.crew = [p.i, m.i];
@@ -306,7 +309,22 @@ function driveDark(p, dt, thr, brk, st, atk) {
     msg('AUTO NERA A TIMES SQUARE: CASPIAN TORNA ALLA MOTO E POI IN RIMESSA', '#f2f2f2');
     return;
   }
-  if (hit('mount')) emptyDark(true);
+  if (hit('mount')) {
+    // Caspian non la lascia per strada: scende solo se l'auto e' scarica
+    if (!c.crew && p.i === 2 && c.bat > 0) return msg("CASPIAN DEVE RIPORTARE L'AUTO NERA A TIMES SQUARE", '#f2f2f2');
+    emptyDark(true);
+  }
+}
+// Caspian sull'auto nera: non si cambia biker finche' non ha riportato l'auto e recuperato la moto
+const casLocked = b => !!b && b.i === 2 && !!b.casDark;
+function updateCasDark() {
+  const c = team[2];
+  if (!c || !c.casDark) return;
+  if (c.status !== 'active') c.casDark = false;
+  else if (!c.inCar && !c.onFoot) {
+    c.casDark = false;
+    msg('CASPIAN HA RECUPERATO LA MOTO: ORA PUOI CAMBIARE BIKER', '#f2f2f2');
+  }
 }
 // il compagno a bordo spara da solo con le doppie pistole allo Xeno piu' vicino
 function gunnerFire(dt) {
@@ -335,6 +353,7 @@ function gunnerFire(dt) {
 // ---------- aggiornamento (chiamato da update) ----------
 function updateDark(dt) {
   darkWarnT -= dt;
+  updateCasDark();
   if (!dark) return;
   if (dark.phase === 'build') {
     dark.t -= waitDt(dt);
