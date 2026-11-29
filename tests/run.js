@@ -228,6 +228,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     respawnT = 1e9;
     enemies.length = 0;
     const p = team[active];
+    const mx = p.x,
+      my = p.y;
     dismount(p);
     dark = {
       phase: 'ready',
@@ -243,28 +245,20 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
       gcd: 0,
     };
     useDark(p);
-    const inCar = inDark(p);
-    switchBiker(false);
-    const lockedCar = active === 2;
-    const m = squareMark();
-    dark.x = m.x;
-    dark.y = m.y;
-    update(STEP);
-    const walking = p.onFoot && !p.inCar;
-    switchBiker(false);
-    const lockedFoot = active === 2;
-    p.fx = p.x + 2;
-    p.fy = p.y;
-    p.walkPath = [{ x: p.x, y: p.y }];
-    p.wpi = 0;
-    for (let i = 0; i < 60; i++) update(STEP);
-    const free = !p.casDark && !p.onFoot;
-    switchBiker(false);
-    return { inCar, lockedCar, walking, lockedFoot, free, after: active };
+    const st = p.status,
+      other = active !== 2,
+      avail = nextAvail(active) !== 2;
+    let arrived = -1;
+    for (let i = 0; i < 300 * 120; i++) {
+      update(STEP);
+      if (arrived < 0 && p.status === 'fetch') arrived = inSquare(dark.x, dark.y) ? 1 : 0;
+      if (p.status === 'garage' || p.status === 'idle') break;
+    }
+    return { st, other, avail, arrived, end: p.status, moto: Math.hypot(p.x - mx, p.y - my) };
   });
-  ok(r.inCar && r.lockedCar, "Caspian sull'auto nera non si puo cambiare", r);
-  ok(r.walking && r.lockedFoot, 'Caspian lascia l auto a Times Square e torna a piedi, sempre bloccato', r);
-  ok(r.free && r.after !== 2, 'recuperata la moto si puo cambiare biker', r);
+  ok(r.st === 'darkrun' && r.other && r.avail, "Caspian sull'auto nera non e giocabile: si gioca un altro biker", r);
+  ok(r.arrived === 1, "Caspian porta da solo l'auto nera a Times Square", r);
+  ok(['garage', 'idle'].includes(r.end), 'poi recupera a piedi la moto e rientra', r);
 
   console.log('carica NYX (niente sole di notte)');
   r = await ev(() => {
@@ -306,6 +300,21 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     }
     return { early, noNyx, offer, ph, m, locked, after: campo.phase, bat: p.bat };
   });
+  const fail = await ev(() => {
+    const save = { ...campo };
+    campo.phase = 'charge';
+    campo.t = 100;
+    const p = team[NOVA];
+    p.onFoot = true;
+    p.fx = p.x;
+    p.fy = p.y;
+    update(STEP);
+    const r = { ph: campo.phase, offer: nasaExtras(p).length };
+    p.onFoot = false;
+    Object.assign(campo, save);
+    return r;
+  });
+  ok(fail.ph === null, 'Campo Nyx: se Nova scende la missione fallisce e va ricomprata', fail);
   ok(r.early === 0 && r.noNyx === 0, 'Campo Nyx: solo dalle 23:00 e se Nova e gia stata Nyx', r);
   ok(
     r.offer.some(t => /CAMPO NYX 2500/.test(t)) && r.ph === 'charge' && r.m === 500,
@@ -327,6 +336,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     }
     blockT = 1800; // BLOCK di Caspian: nessuno rientra da solo
     const v0 = speedOf(team[1]);
+    for (let k = 0; k < 2; k++) addEnemy(0, far.x, far.y, 25, nextEid++);
+    const e0 = enemies.slice(),
+      x0 = e0.map(e => xenoSpd(e));
     p.x = garage.cx;
     p.y = garage.cy;
     p.v = 0;
@@ -336,7 +348,16 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
       p.hp = maxHP;
       update(STEP);
     }
-    return { calls, ph: campo.phase, s1: team[1].status, s3: team[3].status, k: speedOf(team[1]) / v0 };
+    const late = addEnemy(0, far.x, far.y, 25, nextEid++);
+    return {
+      calls,
+      ph: campo.phase,
+      s1: team[1].status,
+      s3: team[3].status,
+      k: speedOf(team[1]) / v0,
+      xk: e0.map((e, i) => xenoSpd(e) / x0[i]),
+      late: xenoSpd(late) / x0[0],
+    };
   });
   ok(r.calls.includes(1) && r.calls.includes(3), 'Campo Nyx: al rientro Nova richiama tutti, anche col BLOCK', r);
   ok(
@@ -345,6 +366,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     r,
   );
   ok(Math.abs(r.k - 1.2) < 1e-9, 'Campo Nyx: tutte le moto x1,2', r);
+  ok(
+    r.xk.length && r.xk.every(k => Math.abs(k - 1.2) < 1e-9) && Math.abs(r.late - 1) < 1e-9,
+    'Campo Nyx: gli Xeno gia in gioco x1,2, non quelli dopo',
+    r,
+  );
 
   console.log('Sveglia del Campo Nyx');
   r = await ev(() => {

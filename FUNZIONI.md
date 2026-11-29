@@ -96,7 +96,7 @@ Si parte scegliendo un biker. Gli altri aspettano in rimessa e prendono il coman
 |---|---|---|---|---|
 | **Zephyr** (leader) | rossa | Pistola: 10 danni, ricarica 0,6 s, lunga gittata | 2 | Può richiamare tutti dalla rimessa; centro alieni |
 | **Atlas** | verde | Doppia spada: 3 danni, raggio 26, ricarica 0,3 s | 2 | **Doppie pistole** (5000$); **auto nera** con Sel |
-| **Caspian** | bianca | nessuna | 3 | Moto **x2**; notte veloce (vedi §11); **BLOCK** dalla rimessa; riporta l'auto nera a Times Square (bloccato finché non recupera la moto) |
+| **Caspian** | bianca | nessuna | 3 | Moto **x2**; notte veloce (vedi §11); **BLOCK** dalla rimessa; riporta l'auto nera a Times Square (intanto non è giocabile) |
 | **Vesper** (leader) | blu | Pistola rapida: 8 danni, ricarica 0,3 s, gittata corta | 2 | Può richiamare tutti; centro alieni; matrimonio |
 | **Sel** | nera e viola | Frusta: 4 danni, raggio 44, ricarica 0,5 s | 2 | **Doppie pistole** (5000$); **auto nera** con Atlas |
 | **Nova** | rosa | nessuna | 1 | Diventa **Nyx** in chiesa; **tregua** al centro alieni; **Campo Nyx** al centro NASA |
@@ -252,22 +252,24 @@ Ogni 15 minuti un negozio cerca un corriere. Prendi il pacco e consegnalo al neg
   **Tab:** l'auto si ferma e restano a bordo (riprendendo Atlas o Sel si torna al volante).
   **Shift + Tab:** scendono e vanno a piedi alle moto.
 - **Richiamo (R)** di Zephyr o Vesper: Atlas e Sel scendono dall'auto e vanno **a piedi alle loro moto**.
-- **Caspian** può guidarla (senza armi) **solo per riportarla a Times Square**: arrivato lì la lascia,
-  torna a piedi alla sua moto e la riporta in rimessa. Da quando sale in auto **non si può cambiare biker**
-  (né Tab né Shift + Tab) finché non ha portato l'auto a Times Square e recuperato a piedi la moto;
-  non può scendere per strada (Z) se l'auto non è scarica.
+- **Caspian** può guidarla **solo per riportarla a Times Square**: arriva a piedi all'auto e preme **E**.
+  Da quel momento **non è giocabile**: il comando passa a un altro biker e Caspian guida da solo fino a
+  Times Square (senza consumare l'auto), la lascia lì, torna **a piedi** alla sua moto e la riporta in rimessa.
+  Nel roster compare "AUTO NERA" finché non è a piedi ("VA MOTO").
 - Se a bordo la vita arriva a 0, chi guida subisce la sorte normale e il compagno scende con 1 di vita.
 
 ### Trasmissione a Campo Nyx (Nova al centro NASA)
 - Dalle **23:00**, se Nova si è trasformata in **Nyx almeno una volta**, Nova al centro NASA compra
   la trasmissione a **Campo Nyx** per **2500$** (una sola per partita).
-- Poi deve **caricarla** andando in moto per **10 minuti** (il tempo conta solo in movimento) **senza scendere**:
-  non si può cambiare biker e la **batteria della moto è bloccata** (non scende e non si ricarica).
-  Se scende, sale su un'auto o va fuori gioco la carica riparte da zero.
+- Va comprata **in sella**. Poi Nova deve **caricarla** andando in moto per **10 minuti** (il tempo conta solo in
+  movimento) **senza scendere**: non si può cambiare biker e la **batteria della moto è bloccata** (non scende e non
+  si ricarica). Se scende, sale su un'auto o va fuori gioco la **missione fallisce** e la trasmissione va
+  **ricomprata** (altri 2500$).
 - Carico il campo, **al rientro in rimessa** Nova **richiama tutti i biker** in strada, anche quelli bloccati fuori
   (BLOCK di Caspian, batteria scarica, Atlas e Sel sull'auto nera): rientrano senza consumare batteria.
 - Quando sono arrivati tutti Nova dice che ha **un regalo per i suoi amici più fedeli**: la trasmissione a
-  Campo Nyx velocizza **tutte le moto x1,2** (si somma al matrimonio).
+  Campo Nyx velocizza **tutte le moto x1,2** (si somma al matrimonio). Ma la trasmissione arriva anche agli
+  **Xeno in gioco in quel momento**: vanno anche loro **x1,2** (non quelli che arrivano dopo).
 
 ### Sveglia del Campo Nyx (centro NASA)
 - Si guadagna resistendo nel periodo dei **30 minuti con meno di 3 Xeno**: se se ne esce **senza la vittoria**

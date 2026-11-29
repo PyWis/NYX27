@@ -98,7 +98,7 @@ function updateEnemy(e, dt) {
       if (d < 400) sfx('alert');
     } else {
       if (e.onFoot) e.onFoot = false;
-      wander(e, dt, BASE * 0.7 * e.spd * (e.mul || 1));
+      wander(e, dt, BASE * 0.7 * e.spd * (e.mul || 1) * xenoCampo(e));
       return;
     }
   }

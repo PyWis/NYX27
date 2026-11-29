@@ -477,7 +477,6 @@ function serialize() {
       py: b.py,
       ambDest: b.ambDest,
       homeAfter: !!b.homeAfter,
-      casDark: !!b.casDark,
       campoCall: !!b.campoCall,
       rob: b.rob || null,
       onFoot: b.onFoot || !!b.inCar,
@@ -503,6 +502,7 @@ function serialize() {
       wi: e.wi || 0,
       slot: e.slot || 0,
       ready: !!e.ready,
+      cz: !!e.cz,
     })),
     shops: shops.map(s => ({ anger: s.anger, calm: s.calm, offT: s.offT || 0 })),
     police: police
@@ -581,6 +581,7 @@ function loadGame(S) {
   for (const d of S.enemies) {
     const e = addEnemy(d.t, d.x, d.y, d.hp, d.id);
     e.follow = !!d.follow;
+    e.cz = !!d.cz; // Campo Nyx: Xeno x1,2
     if (d.kind && XK[d.kind]) {
       makeSpecial(e, d.kind);
       e.hp = d.hp;
@@ -828,16 +829,6 @@ function endNyx(p, why) {
 function switchBiker(home) {
   if (team[active].nyx) {
     msg('NYX E ATTIVA: NON PUOI CAMBIARE BIKER', '#ff3df2');
-    return;
-  }
-  if (casLocked(team[active])) {
-    const c = team[active];
-    msg(
-      c.inCar === dark
-        ? "CASPIAN DEVE PRIMA RIPORTARE L'AUTO NERA A TIMES SQUARE"
-        : 'CASPIAN DEVE PRIMA RECUPERARE LA SUA MOTO A PIEDI',
-      '#f2f2f2',
-    );
     return;
   }
   if (campoLocked(team[active])) {

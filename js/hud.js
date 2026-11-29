@@ -85,6 +85,8 @@ function statusTxt(b) {
       ];
     case 'car':
       return ["SULL'AUTO NERA", '#b48cff'];
+    case 'darkrun':
+      return ["RIPORTA L'AUTO NERA", '#b48cff'];
     case 'garage':
       return ['IN RIMESSA', '#3cf2ff'];
     case 'idle':
@@ -129,6 +131,8 @@ function statusShort(b) {
         b.nyx ? '#ff3df2' : inDark(b) ? '#b48cff' : '#5cff7a',
       ];
     case 'car':
+      return ['AUTO NERA', '#b48cff'];
+    case 'darkrun':
       return ['AUTO NERA', '#b48cff'];
     case 'garage':
       return ['RIMESSA', '#3cf2ff'];

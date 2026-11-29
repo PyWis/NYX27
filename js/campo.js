@@ -4,9 +4,11 @@
 //  - dalle 23:00, se Nova si e' trasformata in Nyx almeno una volta, Nova compra alla NASA
 //    una trasmissione a "Campo Nyx" (2500$)
 //  - poi deve caricarlo andando in moto per 10 minuti senza scendere: non si cambia biker
-//    e la batteria della moto e' bloccata (non scende e non si ricarica)
+//    e la batteria della moto e' bloccata (non scende e non si ricarica); se scende o va fuori
+//    gioco la missione fallisce e la trasmissione va ricomprata
 //  - al rientro in rimessa Nova richiama tutti i biker (anche se bloccati fuori dal BLOCK
-//    o con la batteria scarica); al loro arrivo il regalo: tutte le moto x1,2
+//    o con la batteria scarica); al loro arrivo il regalo: tutte le moto x1,2 e gli Xeno gia'
+//    in citta' (non quelli che arrivano dopo) x1,2
 //  SVEGLIA DEL CAMPO NYX (centro NASA)
 //  - si entra nei 30 minuti con meno di 3 Xeno e se ne esce, senza vincere, dopo almeno 5 minuti:
 //    una sveglia da comprare (1000$) ogni 5 minuti resistiti
@@ -48,6 +50,7 @@ function buyCampo(p) {
   if (!campo.nyxOnce) return msg('NOVA DEVE ESSERE DIVENTATA NYX ALMENO UNA VOLTA', '#b48cff');
   if (!campoTime()) return msg('IL CAMPO NYX SI APRE ALLE 23:00', '#b48cff');
   if (money < CAMPO_COST) return msg('SERVONO ' + CAMPO_COST + '$', '#ff4d6d');
+  if (p.onFoot || p.inCar) return msg('NOVA DEVE ESSERE IN SELLA ALLA SUA MOTO', '#b48cff');
   money -= CAMPO_COST;
   campo.phase = 'charge';
   campo.t = 0;
@@ -187,9 +190,12 @@ function updateCampo(ap, dt) {
   if (campo.phase === 'charge') {
     const n = team[NOVA];
     if (n.status !== 'active' || n.onFoot || n.inCar) {
-      // e' scesa (o e' caduta): la carica riparte da zero
-      if (campo.t > 0) msg('NOVA E SCESA DALLA MOTO: IL CAMPO NYX RIPARTE DA ZERO', '#ff4d6d');
+      // e' scesa (o e' andata fuori gioco): la missione fallisce, la trasmissione va ricomprata
+      campo.phase = null;
       campo.t = 0;
+      sfx('boom');
+      msg((n.status !== 'active' ? 'NOVA FUORI GIOCO' : 'NOVA E SCESA DALLA MOTO') + ': CAMPO NYX FALLITO', '#ff4d6d');
+      msg('LA TRASMISSIONE VA RICOMPRATA ALLA NASA', '#c9c2e6');
     } else if (n === ap && Math.abs(n.v) > 4) {
       campo.t += dt;
       if (campo.t >= CAMPO_CHARGE) {
@@ -257,7 +263,17 @@ function campoGather() {
   sfx('nitro');
   msg('NOVA: HO UN REGALO PER I MIEI AMICI PIU FEDELI', '#ff3df2');
   msg('TRASMISSIONE A CAMPO NYX: TUTTE LE MOTO VANNO X1.2', '#b48cff');
+  // anche gli Xeno gia' in citta' (non quelli che arriveranno dopo)
+  let nx = 0;
+  for (const e of enemies)
+    if (!e.dead && !e.cz) {
+      e.cz = true;
+      nx++;
+    }
+  if (nx) msg('ATTENZIONE: ANCHE I ' + nx + ' XENO IN CITTA VANNO X1.2', '#ff4d6d');
 }
+// velocita' degli Xeno toccati dalla trasmissione
+const xenoCampo = e => (e.cz ? CAMPO_MUL : 1);
 
 // ---------- salvataggio ----------
 const campoSave = () => ({ ...campo, calls: campo.calls.slice(), wakes });

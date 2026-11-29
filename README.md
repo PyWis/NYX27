@@ -133,12 +133,13 @@ insieme (vedi `FUNZIONI.md`, §8).
 - **Melanie dai meccanici:** a piedi ruba le batterie elettriche (-50 vita a furto). Se rapina tutti i meccanici
   entro 30 minuti le batterie di tutto il team durano 5 minuti e la ricarica in rimessa diventa x3.
 - **Nova al centro NASA (Campo Nyx):** dalle 23:00, se Nova è già stata Nyx, compra la trasmissione a **Campo Nyx**
-  (2500$) e la carica andando in moto 10 minuti senza scendere (batteria bloccata, niente cambio biker). Al rientro
-  richiama tutti i biker, anche quelli bloccati fuori, e regala a tutte le moto **x1,2**.
+  (2500$) e la carica andando in moto 10 minuti senza scendere (batteria bloccata, niente cambio biker): se scende o va
+  fuori gioco la missione fallisce e va ricomprata. Al rientro richiama tutti i biker, anche quelli bloccati fuori, e
+  regala a tutte le moto **x1,2**; anche gli Xeno in gioco in quel momento (non i successivi) vanno x1,2.
 - **Sveglia del Campo Nyx:** uscendo senza vittoria dai 30 minuti sotto quota 3 dopo almeno 5 minuti, si guadagna
   una sveglia ogni 5 minuti resistiti: al centro NASA (1000$) porta avanti tutti i timer di 15 minuti senza nuovi Xeno.
-- **Caspian e l'auto nera:** salito in auto non si può cambiare biker finché non l'ha riportata a Times Square e
-  ha recuperato a piedi la sua moto.
+- **Caspian e l'auto nera:** salito in auto non è giocabile e si continua con un altro biker: Caspian la riporta da solo
+  a Times Square, poi recupera a piedi la sua moto e rientra in rimessa.
 
 ## Lo stadio di baseball
 
