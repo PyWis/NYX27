@@ -418,6 +418,176 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   );
   ok(r.n === 0 && r.rt === 37, 'Sveglia: nessun nuovo Xeno', r);
 
+  console.log('stadio: 5 minuti senza rinforzi');
+  r = await ev(() => {
+    newGame(0, 'classic');
+    resetWeather();
+    meta.gameT = 2 * 3600;
+    const p = team[active],
+      mates = [team[1], team[3]];
+    for (const b of [p, ...mates]) {
+      b.x = stadium.cx;
+      b.y = stadium.cy;
+    }
+    for (const m of mates) m.status = 'idle';
+    startStadium(p, mates);
+    let sp = 0;
+    const o = spawnXeno;
+    window.spawnXeno = function () {
+      sp++;
+      return o.apply(this, arguments);
+    };
+    respawnT = 0.001;
+    update(STEP);
+    const calm = { sp, c: stadCalm() };
+    stad.calm = 0;
+    respawnT = 0.001;
+    update(STEP);
+    window.spawnXeno = o;
+    return { calm, sp, after: stadCalm() };
+  });
+  ok(r.calm.c && r.calm.sp === 0, 'stadio: nei primi 5 minuti nessun rinforzo in citta', r);
+  ok(!r.after && r.sp === 1, 'stadio: dopo 5 minuti i rinforzi riprendono', r);
+
+  console.log('Tab con inseguitori vicini');
+  r = await ev(() => {
+    newGame(0, 'classic');
+    resetWeather();
+    respawnT = 1e9;
+    enemies.length = 0;
+    police.length = 0;
+    const n = nodes.find(n => dist(n.x, n.y, garage.cx, garage.cy) > 900 && n.nb.length);
+    const m = nodes[n.nb[0].to],
+      l = dist(n.x, n.y, m.x, m.y),
+      ux = (m.x - n.x) / l,
+      uy = (m.y - n.y) / l;
+    const p = team[active];
+    p.x = n.x;
+    p.y = n.y;
+    p.v = 0;
+    const near = addEnemy(0, n.x + ux * Math.min(30, l), n.y + uy * Math.min(30, l), 25, nextEid++);
+    near.state = 'chase';
+    const far = addEnemy(0, n.x + 2000, n.y, 25, nextEid++);
+    far.state = 'chase';
+    const car = newCar(n.x + ux * Math.min(20, l), n.y + uy * Math.min(20, l));
+    car.state = 'chase';
+    police.push(car);
+    pBody = body(p);
+    switchBiker(false);
+    const res = { st: p.status, prey: near.prey, farPrey: far.prey, cop: car.prey, act: active };
+    const hp0 = p.hp;
+    for (let i = 0; i < 8 * 120 && p.status === 'idle'; i++) update(STEP);
+    res.hurt = p.hp < hp0 || p.status !== 'idle';
+    res.end = p.status;
+    let left = 0;
+    for (let k = 0; k < 4000; k++) if (!preyRoll(100 * 8)) left++;
+    res.mid = left / 4000;
+    res.in50 = preyRoll(49 * 8);
+    res.out150 = preyRoll(150 * 8);
+    return res;
+  });
+  ok(r.st === 'idle' && r.prey === 0 && r.cop === 0, 'Tab: Xeno e polizia entro 50 m continuano col biker lasciato', r);
+  ok(r.farPrey == null, 'Tab: oltre 150 m nessuno continua col biker lasciato', r);
+  ok(r.hurt, 'Tab: il biker lasciato viene colpito come se fosse giocante', r);
+  ok(r.in50 && !r.out150 && Math.abs(r.mid - 0.5) < 0.05, 'Tab: da 50 a 150 m +1% di abbandono per metro', r);
+
+  console.log('segnale radar dei biker lasciati');
+  r = await ev(() => {
+    newGame(0, 'classic');
+    resetWeather();
+    respawnT = 1e9;
+    enemies.length = 0;
+    const n = nodes.find(n => dist(n.x, n.y, garage.cx, garage.cy) > 900);
+    const b = team[1];
+    b.status = 'idle';
+    b.x = n.x;
+    b.y = n.y;
+    b.waitT = 1e6;
+    update(STEP);
+    const before = b.sigT > 0;
+    addEnemy(0, n.x + 20, n.y, 25, nextEid++).state = 'wander';
+    update(STEP);
+    const sig = b.sigT;
+    for (let i = 0; i < 3.2 * 120; i++) update(STEP);
+    return { before, sig, after: b.sigT };
+  });
+  ok(!r.before && r.sig > 2.9, 'radar: Xeno entro 50 m da un biker lasciato = segnale', r);
+  ok(r.after <= 0, 'radar: il segnale dura 3 secondi', r);
+
+  console.log('Nyx e i farmaci');
+  const nyxAt = (meds, medOn) =>
+    ev(
+      ([meds, medOn]) => {
+        newGame(5, 'classic');
+        resetWeather();
+        respawnT = 1e9;
+        enemies.length = 0;
+        const p = team[active],
+          ch = shops.find(s => s.type === 'church');
+        p.x = ch.x;
+        p.y = ch.y;
+        p.v = 0;
+        p.hp = 50;
+        p.meds = meds;
+        p.medOn = medOn;
+        churchCD = 0;
+        update(STEP);
+        return { nyx: p.nyx, hp: p.hp, meds: p.meds, medOn: p.medOn, max: maxHP };
+      },
+      [meds, medOn],
+    );
+  r = await nyxAt(2, false);
+  ok(r.nyx && r.meds === 0 && !r.medOn && Math.abs(r.hp - 70) < 0.1, 'Nyx: ogni farmaco diventa +10 di vita', r);
+  r = await nyxAt(1, true);
+  ok(
+    r.nyx && r.meds === 0 && !r.medOn && Math.abs(r.hp - r.max * 1.1) < 0.1,
+    'Nyx: farmaco in corso = 110% della vita',
+    r,
+  );
+  r = await ev(() => {
+    const p = team[active];
+    money = 1000;
+    const ph = shops.find(s => s.type === 'pharm'),
+      ho = shops.find(s => s.type === 'hosp');
+    SHOP_ACT.pharm.use(p, ph, body(p));
+    p.hp = 20;
+    SHOP_ACT.hosp.use(p, ho, body(p));
+    return { meds: p.meds, money, st: p.status };
+  });
+  ok(r.meds === 0 && r.money === 1000 && r.st === 'active', 'Nyx: niente farmaci e niente ospedale', r);
+
+  console.log('consegne di Nyx');
+  r = await ev(() => {
+    const p = team[active];
+    const res = [];
+    for (const t of ['hosp', 'nasa', 'alien']) {
+      const s = shops.find(x => x.type === t);
+      for (let k = 0; k < 3; k++) {
+        const e = addEnemy(0, s.x + 60 + k * 14, s.y, 25, nextEid++);
+        e.follow = true;
+      }
+      p.x = s.x;
+      p.y = s.y;
+      p.v = 0;
+      p.hp = maxHP;
+      const w0 = wakes;
+      update(STEP);
+      res.push({
+        t,
+        got: campo.deliv.includes(t),
+        left: enemies.filter(e => e.follow && !e.dead).length,
+        dw: wakes - w0,
+      });
+    }
+    return { res, done: campo.delivDone, wakes };
+  });
+  ok(
+    r.res.every(x => x.got && x.left === 0),
+    'consegne di Nyx: 3 fedeli a ospedale, NASA e centro alieni',
+    r,
+  );
+  ok(r.done && r.res[2].dw === 4 && r.res[0].dw === 0, 'consegne di Nyx: premio 4 sveglie del Campo Nyx', r);
+
   console.log('rivincita x2');
   r = await ev(() => readReplay());
   ok(r && r.mode === 'fast' && r.seed != null, 'dopo una vittoria la rivincita e disponibile', r);

@@ -82,14 +82,21 @@ function updateEnemy(e, dt) {
     followMove(e, dt);
     return;
   }
-  const pb = pBody,
+  // bersaglio: il biker giocante oppure quello lasciato con Tab mentre lo inseguiva
+  const tb = preyOf(e);
+  const pb = tb ? mateBody(tb) : pBody,
     eb = body(e),
     d = dist(eb.x, eb.y, pb.x, pb.y);
+  const strike = (dmg, kind) => (tb ? damageMate(tb, dmg, 'xeno', e, kind) : damagePlayer(dmg, 'xeno', e, kind));
+  // il campo di flusso porta solo al biker giocante: per quello lasciato si usa il grafo delle strade
+  const toward = (ox, oy) => (tb ? chasePoint(e, ox, oy, pb.x, pb.y, dt) : flowDir(ox, oy));
   e.cd -= dt;
   e.hitT -= dt;
   e.punchT -= dt;
   // tregua di Nova: nessuno Xeno attacca (tranne il Gold)
-  const safe = !pAvail || inGarage(pb.x, pb.y) || (truceOn() && e.kind !== 'gold');
+  const safe = tb
+    ? truceOn() && e.kind !== 'gold'
+    : !pAvail || inGarage(pb.x, pb.y) || (truceOn() && e.kind !== 'gold');
   if (e.state === 'wander') {
     if (!safe && (d < 110 || (d < 250 && los(eb.x, eb.y, pb.x, pb.y)))) {
       e.state = 'chase';
@@ -102,7 +109,8 @@ function updateEnemy(e, dt) {
       return;
     }
   }
-  if (d > 650 || safe) {
+  if (d > (tb ? PREY_FAR : 650) || safe) {
+    e.prey = null;
     e.onFoot = false;
     e.lchg = 0;
     e.state = 'wander';
@@ -128,7 +136,7 @@ function updateEnemy(e, dt) {
       let tx = pb.x,
         ty = pb.y;
       if (!sees) {
-        const f = flowDir(e.fx, e.fy);
+        const f = toward(e.fx, e.fy);
         if (f) {
           tx = f.x;
           ty = f.y;
@@ -145,7 +153,7 @@ function updateEnemy(e, dt) {
       if (d < 14 && e.cd <= 0) {
         e.cd = e.punch.cd * 1.25;
         e.punchT = 0.12;
-        damagePlayer(e.punch.dmg, 'xeno', e, 'punch');
+        strike(e.punch.dmg, 'punch');
         pop(pb.x, pb.y - 22, 'POW!', '#ff9de6');
         sfx('punch');
       }
@@ -162,7 +170,7 @@ function updateEnemy(e, dt) {
         e.cd = 2.6;
         fx.push({ k: 'laser', x: e.x, y: e.y, a: e.a, t: 0, dur: 0.35, r: w.rad, c: '#ff8a1f', own: e });
         sfx('laser');
-        if (d < w.rad + 8) damagePlayer(ENEMY_LASER_DMG, 'xeno', e, 'weapon');
+        if (d < w.rad + 8) strike(ENEMY_LASER_DMG, 'weapon');
       }
       return;
     }
@@ -176,7 +184,7 @@ function updateEnemy(e, dt) {
   let tx = pb.x,
     ty = pb.y;
   if (!sees) {
-    const f = flowDir(e.x, e.y);
+    const f = toward(e.x, e.y);
     if (f) {
       tx = f.x;
       ty = f.y;
@@ -198,6 +206,7 @@ function updateEnemy(e, dt) {
         o: 'e',
         c: ACID,
         from: e,
+        tb: tb ? tb.i : -1,
       });
       e.cd = w.cd * 1.5;
       fx.push({ k: 'flash', x: e.x + Math.cos(a) * 9, y: e.y + Math.sin(a) * 9, t: 0, dur: 0.08, r: 12, c: ACID });
@@ -206,7 +215,7 @@ function updateEnemy(e, dt) {
   } else if (w && w.k === 'melee') {
     if (d < w.rad + 5 && e.cd <= 0) {
       e.cd = w.cd * 1.3;
-      damagePlayer(w.dmg, 'xeno', e, 'weapon');
+      strike(w.dmg, 'weapon');
       fx.push({
         k: w.style,
         x: e.x,
@@ -333,13 +342,19 @@ function updatePolice(c, dt) {
       msg('AGENTI A TERRA! ' + K('use') + " A PIEDI VICINO ALL'AUTO PER RUBARLA", '#3a7bff');
     return;
   }
-  const pb = pBody,
+  // bersaglio: il biker giocante oppure quello lasciato con Tab mentre lo inseguivano
+  const tb = preyOf(c);
+  const pb = tb ? mateBody(tb) : pBody,
     d = dist(c.x, c.y, pb.x, pb.y),
-    safe = !pAvail || inGarage(pb.x, pb.y);
+    safe = tb ? false : !pAvail || inGarage(pb.x, pb.y),
+    far = d > (tb ? PREY_FAR : 700);
+  const toward = (o, ox, oy) => (tb ? chasePoint(o, ox, oy, pb.x, pb.y, dt) : flowDir(ox, oy));
   const out = alive.filter(k => k.out);
-  if (c.leave || safe || d > 700) {
+  if (c.quit > 0) c.quit -= dt; // ha lasciato l'inseguimento al cambio biker
+  if (c.leave || safe || far || c.quit > 0) {
+    c.prey = null;
     if (!out.length) {
-      if (d > 700 || safe || c.leave) c.state = 'patrol';
+      c.state = 'patrol';
       wander(c, dt, BASE * 0.75, 6);
     } else recallCops(c, out, dt);
     c.arrest = 0;
@@ -364,7 +379,7 @@ function updatePolice(c, dt) {
     let tx = pb.x,
       ty = pb.y;
     if (!sees) {
-      const f = flowDir(c.x, c.y);
+      const f = toward(c, c.x, c.y);
       if (f) {
         tx = f.x;
         ty = f.y;
@@ -387,14 +402,14 @@ function updatePolice(c, dt) {
   }
   c.v *= Math.pow(0.85, dt * 60);
   let touching = false;
-  const p = team[active];
+  const p = tb || team[active];
   for (const k of out) {
     const dk = dist(k.x, k.y, pb.x, pb.y);
     const ks = los(k.x, k.y, pb.x, pb.y);
     let tx = pb.x,
       ty = pb.y;
     if (!ks) {
-      const f = flowDir(k.x, k.y);
+      const f = toward(k, k.x, k.y);
       if (f) {
         tx = f.x;
         ty = f.y;
@@ -419,17 +434,22 @@ function updatePolice(c, dt) {
         dmg: 5,
         o: 'c',
         c: '#9fd4ff',
+        tb: tb ? tb.i : -1,
       });
       k.cd = 0.9;
       sfx('shoot');
     }
-    if (dk < 15 && (p.onFoot || p.inCar || Math.abs(p.v) < 25)) touching = true;
+    if (dk < 15 && (p.onFoot || p.inCar || p.status === 'fetch' || Math.abs(p.v) < 25)) touching = true;
   }
   c.arrest = touching ? c.arrest + dt : Math.max(0, c.arrest - dt * 0.5);
   if (c.arrest >= 1.2) {
     c.arrest = 0;
     p.lastSrc = 'police';
     p.hp = 0;
+    if (tb) {
+      c.prey = null;
+      defeat(tb); // il biker lasciato con Tab viene arrestato
+    }
   }
 }
 function recallCops(c, out, dt) {

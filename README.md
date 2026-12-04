@@ -117,6 +117,9 @@ insieme (vedi `FUNZIONI.md`, §8).
 
 - **Tutti i biker:** **Shift + Tab** (gamepad: L3) cambia biker e fa rientrare in rimessa quello lasciato,
   invece di farlo restare fermo dov'è. Il viaggio consuma la batteria: se finisce, il biker si ferma a ricaricare.
+  Attenzione: chi lo inseguiva entro 50 metri continua a combatterlo anche dopo il cambio (da 50 a 150 metri
+  la probabilità che lasci l'inseguimento sale dell'1% al metro). Se uno Xeno passa entro 50 metri da un biker
+  lasciato in città, il biker lampeggia sul radar per 3 secondi.
 - **Akira al centro NASA:** può comprare solo il **radar avanzato** (10000$, vale per tutto il team).
   **V** ora ha tre stati: radar negozi → radar avanzato → spento. Il radar avanzato apre una lista e segue
   un solo obiettivo: uno Xeno, la missione pacco, un edificio comune (il più vicino) o un edificio unico.
@@ -138,13 +141,18 @@ insieme (vedi `FUNZIONI.md`, §8).
   regala a tutte le moto **x1,2**; anche gli Xeno in gioco in quel momento (non i successivi) vanno x1,2.
 - **Sveglia del Campo Nyx:** uscendo senza vittoria dai 30 minuti sotto quota 3 dopo almeno 5 minuti, si guadagna
   una sveglia ogni 5 minuti resistiti: al centro NASA (1000$) porta avanti tutti i timer di 15 minuti senza nuovi Xeno.
+- **Nyx e i farmaci:** Nyx non può avere farmaci: alla trasformazione ognuno diventa +10 di vita, e un farmaco in corso
+  la porta al 110% della vita massima. Niente farmacia e niente ospedale per Nyx.
+- **Consegne di Nyx:** una volta per partita, nella stessa trasformazione, Nyx porta 3 fedeli all'ospedale, 3 alla NASA
+  e 3 al centro alieni: premio **4 sveglie del Campo Nyx**.
 - **Caspian e l'auto nera:** salito in auto non è giocabile e si continua con un altro biker: Caspian la riporta da solo
   a Times Square, poi recupera a piedi la sua moto e rientra in rimessa.
 
 ## Lo stadio di baseball
 
 Ogni città ha uno stadio con 3 entrate. Con **3 biker dentro** (dalle 20:00, dalle 00:00 e dalle 05:00, al massimo
-3 volte) **12 Xeno della città si radunano allo stadio** (se non ci sono, rinforzi uno ogni 5 secondi) ed entrano
+3 volte) **12 Xeno della città si radunano allo stadio** (se non ci sono, rinforzi uno ogni 5 secondi; per i primi
+5 minuti in città non arriva nessun altro rinforzo) ed entrano
 da tutte le entrate: si combatte quando sono dentro tutti e 12. Si gioca solo con quei 3 biker, chi cade è
 rapito. Tutti i 12 abbattuti: l'auto medica del centro alieni li riporta in rimessa, rapporto alieni + 2000$.
 Almeno 9 o almeno 6 abbattuti: Nova deve correre allo stadio (10 o 5 minuti) e restare in ostaggio (1 o 2 ore).

@@ -486,6 +486,13 @@ function drawHUD() {
   mark(garage.cx, garage.cy, blink(2) ? '#ff3df2' : '#ffffff', 4);
   if (stad) mark(stadium.cx, stadium.cy, blink(3) ? '#ff2b4a' : '#ff6ec7', 4);
   for (const b of team) if (b.i !== active && AVAIL(b.status)) mark(b.x, b.y, b.ui, 2);
+  // segnale sul radar: uno Xeno e' passato entro 50 metri da un biker lasciato in citta' (3 secondi)
+  for (const b of team)
+    if (b.i !== active && b.sigT > 0) {
+      const q = mateBody(b);
+      if (blink(6)) mark(q.x, q.y, '#ff2b4a', 6);
+      mark(q.x, q.y, b.ui, 3);
+    }
   if (capE && blink(3)) mark(capE.x, capE.y, '#ff3df2', 3);
   for (const e of enemies) if (e.kind) mark(e.x, e.y, XK[e.kind].c, 3, e.kind !== 'gold');
   if (advOn && blink(3)) {
@@ -525,6 +532,19 @@ function drawHUD() {
     strip(ct, AX, ay, '#b48cff');
     ay += 12;
   }
+  const ny = team[active];
+  if (state === 'play' && ny && ny.nyx && !campo.delivDone && !meta.tut) {
+    const lab = { hosp: 'OSPEDALE', nasa: 'NASA', alien: 'ALIENI' };
+    strip(
+      'NYX CONSEGNE 3 FEDELI: ' +
+        NYX_DELIV.map(t => lab[t] + (campo.deliv.includes(t) ? ' OK' : ' -')).join(' ') +
+        ' = 4 SVEGLIE',
+      AX,
+      ay,
+      '#ff3df2',
+    );
+    ay += 12;
+  }
   if (wakes > 0 && !meta.tut) {
     strip('SVEGLIE DEL CAMPO NYX: ' + wakes + ' (CENTRO NASA, ' + WAKE_COST + '$)', AX, ay, '#ff3df2');
     ay += 12;
@@ -556,6 +576,10 @@ function drawHUD() {
               ];
     strip(t[0], AX, ay, t[1]);
     ay += 12;
+    if (stadCalm()) {
+      strip('STADIO: NESSUN RINFORZO IN CITTA PER ' + fmt(stad.calm), AX, ay, '#c6ff3a');
+      ay += 12;
+    }
   } else {
     const h = stadiumHint(pb);
     if (h) {
@@ -723,7 +747,11 @@ function drawBigMap() {
     if (t.status === 'captured') {
       const e = enemies.find(e => e.id === t.captor);
       if (e) dot(e.x, e.y, '#ff3df2', 4);
-    } else if (t.status !== 'dead' && t.i !== active) dot(t.x, t.y, t.ui, 3);
+    } else if (t.status !== 'dead' && t.i !== active) {
+      dot(t.x, t.y, t.ui, 3);
+      // segnale: uno Xeno e' passato entro 50 metri dal biker lasciato in citta'
+      if (t.sigT > 0 && blink(6)) dot(t.x, t.y, '#ff2b4a', 7);
+    }
   }
   for (const m of landmarks) {
     const [a, b2] = P(m.x, m.y);

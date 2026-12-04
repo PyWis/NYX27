@@ -25,7 +25,7 @@ const CAMPO_COST = 2500,
 let campo = null,
   wakes = 0; // sveglie che si possono comprare
 function resetCampo() {
-  campo = { nyxOnce: false, phase: null, t: 0, calls: [], chk: 0 };
+  campo = { nyxOnce: false, phase: null, t: 0, calls: [], chk: 0, deliv: [], delivDone: false };
   wakes = 0;
 }
 resetCampo();
@@ -272,16 +272,66 @@ function campoGather() {
     }
   if (nx) msg('ATTENZIONE: ANCHE I ' + nx + ' XENO IN CITTA VANNO X1.2', '#ff4d6d');
 }
+// ---------- consegne di Nyx (una sola volta per partita) ----------
+// durante la stessa trasformazione Nyx porta 3 fedeli all'ospedale, 3 alla NASA e 3 al centro alieni:
+// premio 4 sveglie del Campo Nyx. Se torna Nova prima di finire, le consegne ripartono da zero.
+const NYX_DELIV = ['hosp', 'nasa', 'alien'],
+  NYX_DELIV_N = 3,
+  NYX_DELIV_WAKES = 4;
+let nyxDelWarnT = 0;
+function nyxDelivery(p, dt) {
+  nyxDelWarnT -= dt;
+  if (!p || !p.nyx || campo.delivDone || meta.tut || ceremony) return;
+  for (const t of NYX_DELIV) {
+    if (campo.deliv.includes(t)) continue;
+    const s = shops.find(x => x.type === t);
+    if (!s || shopOff(s) || dist(pBody.x, pBody.y, s.x, s.y) > 40) continue;
+    const fol = enemies
+      .filter(e => e.follow && !e.dead && !e.kneel)
+      .sort((a, b) => dist(a.x, a.y, s.x, s.y) - dist(b.x, b.y, s.x, s.y));
+    if (fol.length < NYX_DELIV_N) {
+      if (nyxDelWarnT <= 0) {
+        nyxDelWarnT = 3;
+        msg('NYX: SERVONO ' + NYX_DELIV_N + ' FEDELI DA CONSEGNARE (' + fol.length + ')', '#b48cff');
+      }
+      continue;
+    }
+    for (const e of fol.slice(0, NYX_DELIV_N)) {
+      e.dead = true;
+      dispersed++;
+      freeCaptives(e);
+      spark(e.x, e.y, '#b48cff', 14, 80);
+      fx.push({ k: 'flash', x: e.x, y: e.y, t: 0, dur: 0.5, r: 30, c: '#b48cff' });
+    }
+    campo.deliv.push(t);
+    sfx('cash');
+    msg('NYX CONSEGNA 3 XENO: ' + s.name + ' (' + campo.deliv.length + '/' + NYX_DELIV.length + ')', '#ff3df2');
+    if (campo.deliv.length >= NYX_DELIV.length) {
+      campo.delivDone = true;
+      wakes += NYX_DELIV_WAKES;
+      sfx('nitro');
+      msg('CONSEGNE DI NYX COMPLETATE: ' + NYX_DELIV_WAKES + ' SVEGLIE DEL CAMPO NYX ALLA NASA', '#ff3df2');
+    }
+  }
+}
+// Nyx torna Nova: se non le ha finite, le consegne ripartono da zero
+function nyxDelivReset() {
+  if (campo.delivDone || !campo.deliv.length) return;
+  campo.deliv = [];
+  msg('CONSEGNE DI NYX INTERROTTE: RIPARTONO DA ZERO', '#c9c2e6');
+}
 // velocita' degli Xeno toccati dalla trasmissione
 const xenoCampo = e => (e.cz ? CAMPO_MUL : 1);
 
 // ---------- salvataggio ----------
-const campoSave = () => ({ ...campo, calls: campo.calls.slice(), wakes });
+const campoSave = () => ({ ...campo, calls: campo.calls.slice(), deliv: campo.deliv.slice(), wakes });
 function loadCampo(d) {
   resetCampo();
   if (!d) return;
   Object.assign(campo, d);
   campo.calls = Array.isArray(d.calls) ? d.calls.slice() : [];
+  campo.deliv = Array.isArray(d.deliv) ? d.deliv.slice() : [];
+  campo.delivDone = !!d.delivDone;
   wakes = d.wakes || 0;
   delete campo.wakes;
 }
