@@ -310,6 +310,55 @@ function portrait(r) {
   return c;
 }
 
+// ---------- ritratti "artistici" ----------
+// se esiste image/<nome>.png (es. image/sel.png) sostituisce il ritratto pixel nell'HUD e nella scelta del biker;
+// image/nyx.png e' il ritratto di Nova trasformata in Nyx. Senza file resta il ritratto pixel.
+const artCache = {};
+function artPortrait(name) {
+  const k = name.toLowerCase();
+  if (k in artCache) return artCache[k];
+  artCache[k] = null; // in caricamento (o assente)
+  const tries = [k, k[0].toUpperCase() + k.slice(1)]; // sel.png oppure Sel.png
+  const img = new Image();
+  let t = 0;
+  img.onload = () => (artCache[k] = fitPortrait(img));
+  img.onerror = () => {
+    if (++t < tries.length) img.src = 'image/' + tries[t] + '.png';
+  };
+  img.src = 'image/' + tries[0] + '.png';
+  return null;
+}
+// ritaglio quadrato (centrato, un po' verso l'alto per il viso) ridotto a 24x24 dimezzando ogni volta
+function fitPortrait(img) {
+  const w = img.naturalWidth || img.width,
+    h = img.naturalHeight || img.height;
+  let s = Math.min(w, h),
+    c = mk(s, s);
+  c.getContext('2d').drawImage(img, (w - s) / 2, (h - s) * 0.25, s, s, 0, 0, s, s);
+  while (s > 24) {
+    const n = Math.max(24, Math.floor(s / 2)),
+      d = mk(n, n),
+      g = d.getContext('2d');
+    g.imageSmoothingEnabled = true;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(c, 0, 0, s, s, 0, 0, n, n);
+    c = d;
+    s = n;
+  }
+  if (s < 24) {
+    const d = mk(24, 24);
+    d.getContext('2d').drawImage(c, 0, 0, 24, 24);
+    c = d;
+  }
+  return c;
+}
+// disegna il ritratto di un biker: quello artistico se c'e', altrimenti quello pixel; true = artistico
+function drawPortrait(r, pix, x, y, nyx) {
+  const a = (nyx && artPortrait('nyx')) || artPortrait(r.name);
+  ctx.drawImage(a || pix, x, y);
+  return !!a && (!nyx || !!artPortrait('nyx'));
+}
+
 // ---------- block rendering (cached) ----------
 const bcache = new Map();
 function blockCanvas(b) {

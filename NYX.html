@@ -1584,6 +1584,55 @@ function portrait(r) {
   return c;
 }
 
+// ---------- ritratti "artistici" ----------
+// se esiste image/<nome>.png (es. image/sel.png) sostituisce il ritratto pixel nell'HUD e nella scelta del biker;
+// image/nyx.png e' il ritratto di Nova trasformata in Nyx. Senza file resta il ritratto pixel.
+const artCache = {};
+function artPortrait(name) {
+  const k = name.toLowerCase();
+  if (k in artCache) return artCache[k];
+  artCache[k] = null; // in caricamento (o assente)
+  const tries = [k, k[0].toUpperCase() + k.slice(1)]; // sel.png oppure Sel.png
+  const img = new Image();
+  let t = 0;
+  img.onload = () => (artCache[k] = fitPortrait(img));
+  img.onerror = () => {
+    if (++t < tries.length) img.src = 'image/' + tries[t] + '.png';
+  };
+  img.src = 'image/' + tries[0] + '.png';
+  return null;
+}
+// ritaglio quadrato (centrato, un po' verso l'alto per il viso) ridotto a 24x24 dimezzando ogni volta
+function fitPortrait(img) {
+  const w = img.naturalWidth || img.width,
+    h = img.naturalHeight || img.height;
+  let s = Math.min(w, h),
+    c = mk(s, s);
+  c.getContext('2d').drawImage(img, (w - s) / 2, (h - s) * 0.25, s, s, 0, 0, s, s);
+  while (s > 24) {
+    const n = Math.max(24, Math.floor(s / 2)),
+      d = mk(n, n),
+      g = d.getContext('2d');
+    g.imageSmoothingEnabled = true;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(c, 0, 0, s, s, 0, 0, n, n);
+    c = d;
+    s = n;
+  }
+  if (s < 24) {
+    const d = mk(24, 24);
+    d.getContext('2d').drawImage(c, 0, 0, 24, 24);
+    c = d;
+  }
+  return c;
+}
+// disegna il ritratto di un biker: quello artistico se c'e', altrimenti quello pixel; true = artistico
+function drawPortrait(r, pix, x, y, nyx) {
+  const a = (nyx && artPortrait('nyx')) || artPortrait(r.name);
+  ctx.drawImage(a || pix, x, y);
+  return !!a && (!nyx || !!artPortrait('nyx'));
+}
+
 // ---------- block rendering (cached) ----------
 const bcache = new Map();
 function blockCanvas(b) {
@@ -3649,7 +3698,7 @@ function leaveActive() {
   saveGame();
 }
 // Nyx non puo' avere farmaci ne' essere sotto farmaci: alla trasformazione ogni farmaco
-// diventa +10 di vita e quello in corso la porta subito al 110% della vita massima
+// diventa +10 di vita e quello in corso da' subito il 10% della vita massima (mai oltre il massimo)
 function nyxMeds(p) {
   const n = p.meds || 0;
   if (n) {
@@ -3657,8 +3706,8 @@ function nyxMeds(p) {
     msg('NYX ASSORBE ' + n + (n > 1 ? ' FARMACI' : ' FARMACO') + ': +' + 10 * n + ' VITA', '#5cff7a');
   }
   if (p.medOn) {
-    p.hp = Math.max(p.hp, maxHP * 1.1);
-    msg('FARMACO IN CORSO: NYX AL 110% DELLA VITA', '#5cff7a');
+    p.hp = Math.min(maxHP, p.hp + maxHP * 0.1);
+    msg('FARMACO IN CORSO: +' + Math.round(maxHP * 0.1) + ' VITA A NYX', '#5cff7a');
   }
   p.meds = 0;
   p.medOn = false;
@@ -9270,8 +9319,8 @@ function drawHUD() {
     pb = body(p),
     R0 = ROSTER[p.i];
   panel(4, 4, 198, 78);
-  ctx.drawImage(p.por, 9, 9);
-  if (p.nyx) {
+  const art = drawPortrait(R0, p.por, 9, 9, p.nyx);
+  if (p.nyx && !art) {
     ctx.fillStyle = 'rgba(180,60,255,.4)';
     ctx.fillRect(9, 9, 24, 24);
   }
@@ -9898,7 +9947,7 @@ function drawTitle(dt) {
       ctx.fillRect(x + cw - 2, y, 2, chh);
     }
     if (!r._por) r._por = portrait(r);
-    ctx.drawImage(r._por, x + 5, y + 5);
+    drawPortrait(r, r._por, x + 5, y + 5);
     if (!r._spr)
       r._spr = bikeSprite(r.color, r.rim, true, false, '#1e1a28', r.color === '#16121f' ? '#2a2440' : r.color, r.visor);
     ctx.save();

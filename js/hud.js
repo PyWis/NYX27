@@ -243,8 +243,8 @@ function drawHUD() {
     pb = body(p),
     R0 = ROSTER[p.i];
   panel(4, 4, 198, 78);
-  ctx.drawImage(p.por, 9, 9);
-  if (p.nyx) {
+  const art = drawPortrait(R0, p.por, 9, 9, p.nyx);
+  if (p.nyx && !art) {
     ctx.fillStyle = 'rgba(180,60,255,.4)';
     ctx.fillRect(9, 9, 24, 24);
   }
@@ -871,7 +871,7 @@ function drawTitle(dt) {
       ctx.fillRect(x + cw - 2, y, 2, chh);
     }
     if (!r._por) r._por = portrait(r);
-    ctx.drawImage(r._por, x + 5, y + 5);
+    drawPortrait(r, r._por, x + 5, y + 5);
     if (!r._spr)
       r._spr = bikeSprite(r.color, r.rim, true, false, '#1e1a28', r.color === '#16121f' ? '#2a2440' : r.color, r.visor);
     ctx.save();

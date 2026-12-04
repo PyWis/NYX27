@@ -142,11 +142,16 @@ insieme (vedi `FUNZIONI.md`, §8).
 - **Sveglia del Campo Nyx:** uscendo senza vittoria dai 30 minuti sotto quota 3 dopo almeno 5 minuti, si guadagna
   una sveglia ogni 5 minuti resistiti: al centro NASA (1000$) porta avanti tutti i timer di 15 minuti senza nuovi Xeno.
 - **Nyx e i farmaci:** Nyx non può avere farmaci: alla trasformazione ognuno diventa +10 di vita, e un farmaco in corso
-  la porta al 110% della vita massima. Niente farmacia e niente ospedale per Nyx.
+  le dà il 10% della vita massima (mai oltre il massimo). Niente farmacia e niente ospedale per Nyx.
 - **Consegne di Nyx:** una volta per partita, nella stessa trasformazione, Nyx porta 3 fedeli all'ospedale, 3 alla NASA
   e 3 al centro alieni: premio **4 sveglie del Campo Nyx**.
 - **Caspian e l'auto nera:** salito in auto non è giocabile e si continua con un altro biker: Caspian la riporta da solo
   a Times Square, poi recupera a piedi la sua moto e rientra in rimessa.
+
+## Ritratti artistici
+
+Metti nella cartella `image/` (accanto a `NYX.html`) un file `<nome>.png` per biker, ad esempio `image/sel.png`
+o `image/nyx.png` per Nyx: sostituisce il ritratto pixel nell'HUD e nella scelta del biker. Senza file resta quello pixel.
 
 ## Lo stadio di baseball
 

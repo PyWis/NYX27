@@ -812,7 +812,7 @@ function leaveActive() {
   saveGame();
 }
 // Nyx non puo' avere farmaci ne' essere sotto farmaci: alla trasformazione ogni farmaco
-// diventa +10 di vita e quello in corso la porta subito al 110% della vita massima
+// diventa +10 di vita e quello in corso da' subito il 10% della vita massima (mai oltre il massimo)
 function nyxMeds(p) {
   const n = p.meds || 0;
   if (n) {
@@ -820,8 +820,8 @@ function nyxMeds(p) {
     msg('NYX ASSORBE ' + n + (n > 1 ? ' FARMACI' : ' FARMACO') + ': +' + 10 * n + ' VITA', '#5cff7a');
   }
   if (p.medOn) {
-    p.hp = Math.max(p.hp, maxHP * 1.1);
-    msg('FARMACO IN CORSO: NYX AL 110% DELLA VITA', '#5cff7a');
+    p.hp = Math.min(maxHP, p.hp + maxHP * 0.1);
+    msg('FARMACO IN CORSO: +' + Math.round(maxHP * 0.1) + ' VITA A NYX', '#5cff7a');
   }
   p.meds = 0;
   p.medOn = false;

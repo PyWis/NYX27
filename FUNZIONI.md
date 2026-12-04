@@ -225,7 +225,8 @@ Ogni 15 minuti un negozio cerca un corriere. Prendi il pacco e consegnalo al neg
 - Portala in **rimessa**: i fedeli si inginocchiano e **spariscono**, e ogni altro biker riceve +5 di vita per ogni Xeno sparito.
 - Se Nyx si consuma prima di arrivare in rimessa resta fuori 30 minuti. Con Nyx attiva non si può cambiare biker.
 - **Niente farmaci:** Nyx non può avere farmaci né essere sotto farmaci. Alla trasformazione ogni farmaco che Nova
-  ha con sé diventa **+10 di vita**; se un farmaco era in corso Nyx arriva subito al **110% della vita massima**.
+  ha con sé diventa **+10 di vita**; se un farmaco era in corso Nyx riceve subito il **10% della vita massima**
+  (senza mai superare la vita massima).
   Nyx non può comprare né usare farmaci e non può usare l'ospedale (ricovero e donazioni).
 - **Consegne di Nyx (una sola volta per partita):** durante la **stessa trasformazione** Nyx porta **3 fedeli**
   all'**ospedale**, 3 al **centro NASA** e 3 al **centro alieni** (basta arrivare davanti all'edificio con almeno 3 fedeli:
@@ -398,6 +399,11 @@ I biker possono entrarci con la moto o a piedi.
 - **Minimappa** e **mappa grande (G)** con negozi, edifici unici, polizia, Xeno speciali, edifici fuori uso,
   stadio, Times Square e Central Park.
 - **Roster** in basso con lo stato di tutti gli 8 biker.
+- **Ritratti artistici:** se accanto al gioco c'è una cartella **`image`** con il file **`<nome>.png`** del biker
+  (`zephyr.png`, `atlas.png`, `caspian.png`, `vesper.png`, `sel.png`, `nova.png`, `akira.png`, `melanie.png`;
+  va bene anche l'iniziale maiuscola, es. `Sel.png`), il ritratto pixel nell'HUD e nella scelta del biker viene
+  sostituito da quell'immagine (ritaglio quadrato, ridotto a 24×24). **`nyx.png`** è il ritratto di Nova trasformata
+  in Nyx. Se il file non c'è resta il ritratto pixel.
 - **Opzioni:** volume musica ed effetti, riduci lampeggi, effetto CRT, scosse della camera, vibrazione gamepad,
   schermo intero, rimappa tasti, ripristina tasti predefiniti.
 - **Salvataggio automatico** nel browser ogni 5 secondi e quando chiudi o cambi scheda.

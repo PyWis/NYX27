@@ -30,7 +30,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  page.on('console', m => m.type() === 'error' && errors.push(m.text()));
+  // i ritratti artistici mancanti (image/<nome>.png) non sono errori: si usa quello pixel
+  page.on(
+    'console',
+    m => m.type() === 'error' && !/\/image\/[^/]+\.png$/.test(m.location().url || '') && errors.push(m.text()),
+  );
   const target = process.argv.includes('--modules') ? 'index.html' : 'NYX.html';
   await page.goto('file://' + path.join(root, target));
   await page.evaluate(() => localStorage.clear());
@@ -515,9 +519,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok(r.after <= 0, 'radar: il segnale dura 3 secondi', r);
 
   console.log('Nyx e i farmaci');
-  const nyxAt = (meds, medOn) =>
+  const nyxAt = (meds, medOn, hp = 50) =>
     ev(
-      ([meds, medOn]) => {
+      ([meds, medOn, hp]) => {
         newGame(5, 'classic');
         resetWeather();
         respawnT = 1e9;
@@ -527,23 +531,25 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
         p.x = ch.x;
         p.y = ch.y;
         p.v = 0;
-        p.hp = 50;
+        p.hp = hp;
         p.meds = meds;
         p.medOn = medOn;
         churchCD = 0;
         update(STEP);
         return { nyx: p.nyx, hp: p.hp, meds: p.meds, medOn: p.medOn, max: maxHP };
       },
-      [meds, medOn],
+      [meds, medOn, hp],
     );
   r = await nyxAt(2, false);
   ok(r.nyx && r.meds === 0 && !r.medOn && Math.abs(r.hp - 70) < 0.1, 'Nyx: ogni farmaco diventa +10 di vita', r);
   r = await nyxAt(1, true);
   ok(
-    r.nyx && r.meds === 0 && !r.medOn && Math.abs(r.hp - r.max * 1.1) < 0.1,
-    'Nyx: farmaco in corso = 110% della vita',
+    r.nyx && r.meds === 0 && !r.medOn && Math.abs(r.hp - (60 + r.max * 0.1)) < 0.1,
+    'Nyx: farmaco in corso = +10% della vita massima',
     r,
   );
+  r = await nyxAt(0, true, 95);
+  ok(r.nyx && Math.abs(r.hp - r.max) < 0.1, 'Nyx: il farmaco in corso non supera la vita massima', r);
   r = await ev(() => {
     const p = team[active];
     money = 1000;
@@ -555,6 +561,31 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     return { meds: p.meds, money, st: p.status };
   });
   ok(r.meds === 0 && r.money === 1000 && r.st === 'active', 'Nyx: niente farmaci e niente ospedale', r);
+
+  console.log('ritratti artistici (image/<nome>.png)');
+  const imgDir = path.join(root, 'image'),
+    hadDir = fs.existsSync(imgDir),
+    probe = path.join(imgDir, 'Provaritratto.png');
+  if (!hadDir) fs.mkdirSync(imgDir);
+  // PNG 2x2 rosso
+  fs.writeFileSync(
+    probe,
+    Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR4nGP4z8DwHwyBDAYGAEhKA/1nrFxTAAAAAElFTkSuQmCC',
+      'base64',
+    ),
+  );
+  await ev(() => [artPortrait('Provaritratto'), artPortrait('Nessunritrattoqui')]);
+  await wait(600);
+  r = await ev(() => {
+    const a = artPortrait('Provaritratto'),
+      n = artPortrait('Nessunritrattoqui');
+    return { ok: !!a && a.width === 24 && a.height === 24, none: n === null };
+  });
+  fs.unlinkSync(probe);
+  if (!hadDir) fs.rmdirSync(imgDir);
+  ok(r.ok, 'ritratto: image/<nome>.png sostituisce il ritratto pixel (24x24)', r);
+  ok(r.none, 'ritratto: senza file resta quello pixel', r);
 
   console.log('consegne di Nyx');
   r = await ev(() => {
