@@ -128,6 +128,13 @@ poi colpisce a morte tutto quello che ha intorno (Xeno e agenti).
   raggiunge **a piedi** la sua moto per recuperarla (nel roster "VA MOTO"). Con Shift + Tab, recuperata la moto,
   parte verso la rimessa.
 - **Richiamo (R):** Zephyr o Vesper, dalla rimessa, richiamano tutti i biker fermi in strada.
+- **Tab sotto attacco:** se cambi biker mentre Xeno o polizia **lo inseguono**, chi è entro **50 metri** continua a
+  combattere il biker lasciato come se fosse giocante (spara, colpisce, lo cattura o lo arresta). Da **50 a 150 metri**
+  la probabilità che lascino l'inseguimento sale dell'**1% per ogni metro** oltre i 50 (a 100 metri 50%, a 150 metri 100%);
+  oltre i 150 metri lo lasciano. Smettono se il biker rientra in rimessa o si allontana oltre 150 metri; se riprendi
+  quel biker tornano a inseguire te.
+- **Segnale radar:** quando uno Xeno passa entro **50 metri** da un biker lasciato in città, il biker lampeggia in rosso
+  sulla minimappa (e sulla mappa grande) per **3 secondi**.
 - **BLOCK (R):** Caspian, dalla rimessa, dà il comando BLOCK: per **30 minuti** nessun biker rientra in rimessa
   per decisione propria (restano fermi dove li hai lasciati). Vanno comunque a recuperare la loro moto
   (dopo ospedale o cure). Shift + Tab e il richiamo dei leader funzionano ancora. R di nuovo annulla il BLOCK.
@@ -151,7 +158,7 @@ Il comando passa al biker disponibile successivo. Se non ce n'è nessuno si aspe
 
 | Oggetto | Dove | Costo | Effetto |
 |---|---|---|---|
-| Farmaco | Farmacia | 100$ | +25 vita al minuto fino al pieno (max 3 a testa). Si possono consegnare alla rimessa (C), che li usa da sola sul biker più ferito. |
+| Farmaco | Farmacia | 100$ | +25 vita al minuto fino al pieno (max 3 a testa). Si possono consegnare alla rimessa (C), che li usa da sola sul biker più ferito. Nyx non li può comprare né usare. |
 | Elettronitro | Meccanico | 50$ | Velocità x2 per 20 secondi (max 5). |
 | Scudo NASA | Centro NASA | 500$ | Blocca le armi degli Xeno (non i pugni) per 20 minuti dal primo colpo. |
 | Moto potenziata | Negozio moto | 5000$ | Velocità x1,6 per sempre (Caspian x1,2). |
@@ -217,6 +224,14 @@ Ogni 15 minuti un negozio cerca un corriere. Prendi il pacco e consegnalo al neg
 - Gli Xeno entro 50 metri diventano suoi **fedeli** e la seguono.
 - Portala in **rimessa**: i fedeli si inginocchiano e **spariscono**, e ogni altro biker riceve +5 di vita per ogni Xeno sparito.
 - Se Nyx si consuma prima di arrivare in rimessa resta fuori 30 minuti. Con Nyx attiva non si può cambiare biker.
+- **Niente farmaci:** Nyx non può avere farmaci né essere sotto farmaci. Alla trasformazione ogni farmaco che Nova
+  ha con sé diventa **+10 di vita**; se un farmaco era in corso Nyx riceve subito il **10% della vita massima**
+  (senza mai superare la vita massima).
+  Nyx non può comprare né usare farmaci e non può usare l'ospedale (ricovero e donazioni).
+- **Consegne di Nyx (una sola volta per partita):** durante la **stessa trasformazione** Nyx porta **3 fedeli**
+  all'**ospedale**, 3 al **centro NASA** e 3 al **centro alieni** (basta arrivare davanti all'edificio con almeno 3 fedeli:
+  spariscono). Fatte tutte e tre: **4 sveglie del Campo Nyx** da comprare alla NASA. Se torna Nova prima di finire,
+  le consegne ripartono da zero alla trasformazione successiva.
 
 ### Tregua di Nyx (Nova al centro alieni)
 - Costa **5000$**, si può usare **una volta ogni ora**.
@@ -311,6 +326,8 @@ I biker possono entrarci con la moto o a piedi.
 - Servono **3 biker dentro lo stadio**: quello che guidi più due lasciati fermi sul campo (Tab). Il BLOCK di Caspian aiuta:
   i biker lasciati lì non tornano da soli in rimessa.
 - Si può fare **al massimo 3 volte**: la prima dalle **20:00**, la seconda dalle **00:00**, la terza dalle **05:00**.
+- Per i **primi 5 minuti** della missione in città non arrivano **rinforzi** (il rinforzo di ogni minuto salta);
+  arrivano solo gli Xeno che servono allo stadio.
 - Parte la missione: **non nascono Xeno nuovi**, sono gli **Xeno già in città** (i 12 più vicini, non gli speciali)
   a radunarsi davanti alle 3 entrate. Se in città ce ne sono meno di 12 arrivano **rinforzi veloci, uno ogni 5 secondi**,
   che vanno anch'essi allo stadio.
@@ -382,6 +399,11 @@ I biker possono entrarci con la moto o a piedi.
 - **Minimappa** e **mappa grande (G)** con negozi, edifici unici, polizia, Xeno speciali, edifici fuori uso,
   stadio, Times Square e Central Park.
 - **Roster** in basso con lo stato di tutti gli 8 biker.
+- **Ritratti artistici:** se accanto al gioco c'è una cartella **`image`** con il file **`<nome>.png`** del biker
+  (`zephyr.png`, `atlas.png`, `caspian.png`, `vesper.png`, `sel.png`, `nova.png`, `akira.png`, `melanie.png`;
+  va bene anche l'iniziale maiuscola, es. `Sel.png`), il ritratto pixel nell'HUD e nella scelta del biker viene
+  sostituito da quell'immagine (ritaglio quadrato, ridotto a 24×24). **`nyx.png`** è il ritratto di Nova trasformata
+  in Nyx. Se il file non c'è resta il ritratto pixel.
 - **Opzioni:** volume musica ed effetti, riduci lampeggi, effetto CRT, scosse della camera, vibrazione gamepad,
   schermo intero, rimappa tasti, ripristina tasti predefiniti.
 - **Salvataggio automatico** nel browser ogni 5 secondi e quando chiudi o cambi scheda.

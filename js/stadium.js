@@ -12,7 +12,8 @@ const STAD_OPEN = [2 * 3600, 6 * 3600, 11 * 3600], // 20:00, 00:00, 05:00
   STAD_N = 12,
   STAD_RESPAWN = 5, // rinforzi veloci se in citta' non ci sono 12 Xeno
   STAD_STUCK = 120, // uno Xeno bloccato per strada viene considerato arrivato
-  STAD_ESCORT = 180; // meno di 6 abbattuti: 3 minuti per liberare gli ostaggi
+  STAD_ESCORT = 180, // meno di 6 abbattuti: 3 minuti per liberare gli ostaggi
+  STAD_CALM = 300; // primi 5 minuti della missione: niente rinforzi normali in citta'
 let stad = null, // {phase:'siege'|'enter'|'fight'|'ransom', t, three, killed, n, need, spawnT, hostages, hold, bonus}
   stadRuns = 0,
   stadWarnT = 0;
@@ -30,6 +31,8 @@ const inMission = b => missionLock() && stad.three.includes(b.i);
 const holdIdle = b => blockT > 0 || inMission(b);
 const cityXeno = () => enemies.reduce((n, e) => n + (e.stad ? 0 : 1), 0);
 const stadXeno = () => enemies.reduce((n, e) => n + (e.stad && !e.dead ? 1 : 0), 0);
+// primi 5 minuti della missione: nessun rinforzo (tranne gli Xeno che servono allo stadio)
+const stadCalm = () => !!stad && stad.calm > 0;
 const stadNext = () => (stadRuns < STAD_OPEN.length ? STAD_OPEN[stadRuns] : null);
 
 // ---------- avvio ----------
@@ -48,7 +51,16 @@ function checkStadiumStart(p) {
 function startStadium(p, mates) {
   endNyx(p, '');
   stadRuns++;
-  stad = { phase: 'siege', t: 0, three: [p.i, ...mates.map(m => m.i)], killed: 0, n: 0, need: STAD_N, spawnT: STAD_RESPAWN };
+  stad = {
+    phase: 'siege',
+    t: 0,
+    three: [p.i, ...mates.map(m => m.i)],
+    killed: 0,
+    n: 0,
+    need: STAD_N,
+    spawnT: STAD_RESPAWN,
+    calm: STAD_CALM,
+  };
   for (const m of mates) m.waitT = 0;
   // non nascono Xeno nuovi: si radunano quelli gia' in citta' (i piu' vicini allo stadio)
   recruitXeno();
@@ -57,6 +69,7 @@ function startStadium(p, mates) {
   sfx('siren');
   msg('MISSIONE STADIO ' + stadRuns + '/3: GLI XENO DELLA CITTA SI RADUNANO ALLO STADIO!', '#ff4d6d');
   if (stad.need > 0) msg('IN CITTA NE MANCANO ' + stad.need + ': RINFORZI OGNI ' + STAD_RESPAWN + 'S', '#ff9de6');
+  msg('PER 5 MINUTI NESSUN RINFORZO XENO IN CITTA', '#c6ff3a');
   msg('SI COMBATTE SOLO CON ' + stad.three.map(i => team[i].name).join(', ') + ' QUANDO SONO DENTRO TUTTI E 12', '#9fd4ff');
 }
 // arruola uno Xeno per l'assedio: va alla sua entrata
@@ -174,6 +187,7 @@ function stadiumMove(e, dt) {
 function updateStadium(dt) {
   stadWarnT -= dt;
   if (!stad) return;
+  if (stad.calm > 0 && (stad.calm -= dt) <= 0) msg('STADIO: FINITI I 5 MINUTI SENZA RINFORZI', '#ff9de6');
   if (stad.phase === 'siege') {
     stad.t += dt;
     if (stad.need > 0) {

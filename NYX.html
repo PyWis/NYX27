@@ -1584,6 +1584,55 @@ function portrait(r) {
   return c;
 }
 
+// ---------- ritratti "artistici" ----------
+// se esiste image/<nome>.png (es. image/sel.png) sostituisce il ritratto pixel nell'HUD e nella scelta del biker;
+// image/nyx.png e' il ritratto di Nova trasformata in Nyx. Senza file resta il ritratto pixel.
+const artCache = {};
+function artPortrait(name) {
+  const k = name.toLowerCase();
+  if (k in artCache) return artCache[k];
+  artCache[k] = null; // in caricamento (o assente)
+  const tries = [k, k[0].toUpperCase() + k.slice(1)]; // sel.png oppure Sel.png
+  const img = new Image();
+  let t = 0;
+  img.onload = () => (artCache[k] = fitPortrait(img));
+  img.onerror = () => {
+    if (++t < tries.length) img.src = 'image/' + tries[t] + '.png';
+  };
+  img.src = 'image/' + tries[0] + '.png';
+  return null;
+}
+// ritaglio quadrato (centrato, un po' verso l'alto per il viso) ridotto a 24x24 dimezzando ogni volta
+function fitPortrait(img) {
+  const w = img.naturalWidth || img.width,
+    h = img.naturalHeight || img.height;
+  let s = Math.min(w, h),
+    c = mk(s, s);
+  c.getContext('2d').drawImage(img, (w - s) / 2, (h - s) * 0.25, s, s, 0, 0, s, s);
+  while (s > 24) {
+    const n = Math.max(24, Math.floor(s / 2)),
+      d = mk(n, n),
+      g = d.getContext('2d');
+    g.imageSmoothingEnabled = true;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(c, 0, 0, s, s, 0, 0, n, n);
+    c = d;
+    s = n;
+  }
+  if (s < 24) {
+    const d = mk(24, 24);
+    d.getContext('2d').drawImage(c, 0, 0, 24, 24);
+    c = d;
+  }
+  return c;
+}
+// disegna il ritratto di un biker: quello artistico se c'e', altrimenti quello pixel; true = artistico
+function drawPortrait(r, pix, x, y, nyx) {
+  const a = (nyx && artPortrait('nyx')) || artPortrait(r.name);
+  ctx.drawImage(a || pix, x, y);
+  return !!a && (!nyx || !!artPortrait('nyx'));
+}
+
 // ---------- block rendering (cached) ----------
 const bcache = new Map();
 function blockCanvas(b) {
@@ -3576,7 +3625,7 @@ function heal(b, dt) {
 function garageAutoMed() {
   if (garageMeds <= 0) return;
   let w = null;
-  for (const b of team) if (atGarage(b) && b.hp < maxHP && !b.medOn && (!w || b.hp < w.hp)) w = b;
+  for (const b of team) if (atGarage(b) && !b.nyx && b.hp < maxHP && !b.medOn && (!w || b.hp < w.hp)) w = b;
   if (w) {
     garageMeds--;
     w.medOn = true;
@@ -3648,9 +3697,25 @@ function leaveActive() {
   } else state = 'wait';
   saveGame();
 }
+// Nyx non puo' avere farmaci ne' essere sotto farmaci: alla trasformazione ogni farmaco
+// diventa +10 di vita e quello in corso da' subito il 10% della vita massima (mai oltre il massimo)
+function nyxMeds(p) {
+  const n = p.meds || 0;
+  if (n) {
+    p.hp = Math.min(maxHP, p.hp + 10 * n);
+    msg('NYX ASSORBE ' + n + (n > 1 ? ' FARMACI' : ' FARMACO') + ': +' + 10 * n + ' VITA', '#5cff7a');
+  }
+  if (p.medOn) {
+    p.hp = Math.min(maxHP, p.hp + maxHP * 0.1);
+    msg('FARMACO IN CORSO: +' + Math.round(maxHP * 0.1) + ' VITA A NYX', '#5cff7a');
+  }
+  p.meds = 0;
+  p.medOn = false;
+}
 function endNyx(p, why) {
   if (!p.nyx) return;
   p.nyx = false;
+  nyxDelivReset();
   ceremony = null;
   for (const e of enemies)
     if (e.follow) {
@@ -3701,15 +3766,20 @@ function switchBiker(home) {
   if (home && !inMission(old)) sendHome(old);
   else if (zephyrWaits(old)) msg('ZEPHYR ASPETTA VESPER IN CHIESA PER IL MATRIMONIO', '#ff6ec7');
   activate(n);
+  handOffChase(old);
   sfx('switch');
   msg(team[n].name + ' IN SELLA', team[n].ui);
 }
-function defeat() {
-  const p = team[active];
+// p: il biker giocante oppure uno lasciato con Tab che Xeno o polizia hanno continuato a combattere
+function defeat(p = team[active]) {
+  const act = p === team[active] && p.status === 'active';
+  const leave = () => (act ? leaveActive() : undefined);
   if (p.inCar) exitCar(p, false);
   const wasNyx = p.nyx;
   endNyx(p, '');
-  const pb = body(p);
+  const pb = mateBody(p);
+  p.fpath = null;
+  p.homeAfter = false;
   boom(pb.x, pb.y);
   p.medOn = false;
   p.hp = 0;
@@ -3719,7 +3789,7 @@ function defeat() {
     p.outT = 1800;
     msg('NYX SI E CONSUMATA PRIMA DELLA RIMESSA: FUORI 30 MIN', '#b48cff');
     toBay(p);
-    return leaveActive();
+    return leave();
   }
   if (p.lastSrc === 'police') {
     p.status = 'out';
@@ -3745,7 +3815,7 @@ function defeat() {
     p.v = 0;
     p.walkPath = null;
     msg(p.name + ' RAPITO NELLO STADIO!', '#ff3df2');
-    return leaveActive();
+    return leave();
   } else if (p.lastSrc === 'xeno') {
     let cap = enemies.find(e => e.id === p.lastE && !e.dead);
     if (!cap) {
@@ -3776,7 +3846,7 @@ function defeat() {
     msg(p.name + ' FERITO DAL NEGOZIANTE! FUORI 30 MIN', '#ff4d6d');
   }
   toBay(p);
-  leaveActive();
+  leave();
 }
 function freeCaptives(e) {
   for (const t of team)
@@ -3876,6 +3946,138 @@ function damagePlayer(d, src, from, kind) {
   sfx('hurt');
   rumble(110, d >= 10 ? 0.7 : 0.4);
   hitStop = Math.max(hitStop, 0.03);
+}
+// ---------- biker lasciato con Tab mentre Xeno o polizia lo inseguivano ----------
+// entro 50 metri continuano a combatterlo come se fosse giocante; da 50 a 150 metri
+// la probabilita' che lascino l'inseguimento sale dell'1% per ogni metro in piu'
+const PREY_NEAR = 50 * 8,
+  PREY_FAR = 150 * 8,
+  PREY_ST = ['idle', 'fetch', 'returning'];
+// posizione di un biker non giocante (a piedi verso la moto: px/py)
+const mateBody = b => (b.status === 'fetch' ? { x: b.px, y: b.py } : body(b));
+// true = continua a combattere il biker lasciato
+function preyRoll(d) {
+  if (d <= PREY_NEAR) return true;
+  if (d >= PREY_FAR) return false;
+  return R() >= (d - PREY_NEAR) / 8 / 100;
+}
+// il bersaglio non giocante di uno Xeno o di un'auto della polizia (null = il biker giocante)
+function preyOf(o) {
+  if (o.prey == null) return null;
+  const b = team[o.prey];
+  if (b && !(pAvail && b.i === active) && PREY_ST.includes(b.status) && b.hp > 0) {
+    const q = mateBody(b);
+    if (!inGarage(q.x, q.y)) return b;
+  }
+  o.prey = null;
+  return null;
+}
+// percorso verso un biker non giocante (il campo di flusso porta solo al biker giocante)
+function chasePoint(o, ox, oy, x, y, dt) {
+  o.pT = (o.pT || 0) - dt;
+  if (o.pT <= 0 || !o.ppath) {
+    o.pT = 2;
+    o.ppath = (dijkstra(nearestNodeLOS(ox, oy), nearestNodeLOS(x, y)) || []).map(i => nodes[i]);
+    o.ppi = 0;
+  }
+  let q = o.ppath[o.ppi];
+  while (q && dist(ox, oy, q.x, q.y) < 16) q = o.ppath[++o.ppi];
+  return q || { x, y };
+}
+// al cambio biker: chi inseguiva il biker lasciato decide se continuare
+function handOffChase(old) {
+  if (!PREY_ST.includes(old.status)) return;
+  const ob = mateBody(old);
+  if (inGarage(ob.x, ob.y)) return;
+  let stay = 0,
+    quit = 0;
+  for (const e of enemies) {
+    if (e.dead || e.state !== 'chase' || e.follow || e.kneel || e.kind === 'gold') continue;
+    if (e.stad && e.sm !== 'in') continue;
+    const q = body(e),
+      d = dist(q.x, q.y, ob.x, ob.y);
+    if (d >= PREY_FAR) continue;
+    if (preyRoll(d)) {
+      e.prey = old.i;
+      e.ppath = null;
+      stay++;
+    } else {
+      e.prey = null;
+      e.state = 'wander';
+      e.onFoot = false;
+      e.lchg = 0;
+      e.tn = -1;
+      e.pn = -1;
+      quit++;
+    }
+  }
+  for (const c of police) {
+    if (c.mode !== 'cops' || c.state !== 'chase' || c.leave) continue;
+    let d = dist(c.x, c.y, ob.x, ob.y);
+    for (const k of c.cops) if (k.out && k.hp > 0) d = Math.min(d, dist(k.x, k.y, ob.x, ob.y));
+    if (d >= PREY_FAR) continue;
+    if (preyRoll(d)) {
+      c.prey = old.i;
+      c.ppath = null;
+      stay++;
+    } else {
+      c.prey = null;
+      c.quit = 4; // richiama gli agenti e torna di pattuglia
+      quit++;
+    }
+  }
+  if (stay)
+    msg(
+      old.name + ' LASCIATO SOTTO ATTACCO: ' + stay + (stay > 1 ? ' NEMICI CONTINUANO' : ' NEMICO CONTINUA'),
+      '#ff9de6',
+    );
+  if (quit) msg(quit + (quit > 1 ? ' INSEGUITORI LASCIANO' : ' INSEGUITORE LASCIA') + " L'INSEGUIMENTO", '#9fd4ff');
+}
+// biker lasciato in citta': quando gli passa uno Xeno entro 50 metri manda un segnale sul radar per 3 secondi
+function mateSignals(dt) {
+  for (const b of team) {
+    if (b.sigT > 0) b.sigT -= dt;
+    let near = false;
+    if (!(pAvail && b.i === active) && PREY_ST.includes(b.status)) {
+      const q = mateBody(b);
+      if (!inGarage(q.x, q.y))
+        for (const e of enemies) {
+          if (e.dead) continue;
+          const eb = body(e);
+          if (dist(eb.x, eb.y, q.x, q.y) < PREY_NEAR) {
+            near = true;
+            break;
+          }
+        }
+    }
+    if (near && !b.sigNear) b.sigT = 3;
+    b.sigNear = near;
+  }
+}
+// colpo a un biker non giocante
+function damageMate(b, d, src, from, kind) {
+  if (b.hp <= 0) return;
+  const q = mateBody(b),
+    onBike = b.status !== 'fetch';
+  if (src === 'xeno' && kind === 'weapon' && b.shield) {
+    if (b.shieldT === null) b.shieldT = 1200;
+    spark(q.x, q.y, '#9fd4ff', 6, 70);
+    pop(q.x, q.y - 14, 'SCUDO', '#9fd4ff');
+    return;
+  }
+  if (ROSTER[b.i].laserShield && onBike && d > 1) {
+    d = 1;
+    spark(q.x, q.y, '#ffd21f', 5, 70);
+  }
+  b.hp -= d;
+  b.lastSrc = src;
+  b.lastE = (from && from.id) || 0;
+  pop(q.x, q.y - 14, '-' + d, '#ff4d6d');
+  if (dist(q.x, q.y, cam.x, cam.y) < 400) sfx('hurt');
+  if (b.hp <= 0) {
+    b.hp = 0;
+    defeat(b);
+  }
 }
 function copsOut() {
   const a = [];
@@ -4019,9 +4221,10 @@ function trainMate(p, s) {
 }
 const SHOP_ACT = {
   pharm: {
-    hint: () => 'FARMACO 100$',
+    hint: p => (p && p.nyx ? '!NYX NON PUO COMPRARE FARMACI' : 'FARMACO 100$'),
     use(p, s, b) {
-      if (p.meds >= 3) msg('MASSIMO 3 FARMACI ALLA VOLTA', '#ffe03c');
+      if (p.nyx) msg('NYX NON PUO COMPRARE FARMACI', '#ff3df2');
+      else if (p.meds >= 3) msg('MASSIMO 3 FARMACI ALLA VOLTA', '#ffe03c');
       else if (money < 100) msg('SERVONO 100$', '#ff4d6d');
       else {
         money -= 100;
@@ -4199,10 +4402,12 @@ const SHOP_ACT = {
   },
   hosp: {
     hint(p) {
+      if (p && p.nyx) return "!NYX NON PUO USARE L'OSPEDALE";
       if (p && p.meds >= 3) return 'DONA 3 FARMACI (' + donors.length + '/2 BIKER)';
       return team.some(b => b.status === 'hosp') ? '!OSPEDALE OCCUPATO' : 'RICOVERO GRATIS +10/MIN';
     },
     use(p) {
+      if (p.nyx) return msg("NYX NON PUO USARE L'OSPEDALE", '#ff3df2');
       if (p.meds >= 3) {
         if (donors.includes(p.i)) {
           msg('SERVONO I FARMACI DI UN ALTRO BIKER', '#ffe03c');
@@ -4349,7 +4554,8 @@ function interact(p) {
   if (p.inCar) return;
   if (hit('radar')) toggleRadar();
   if (hit('med')) {
-    if (!p.meds) msg('NESSUN FARMACO CON TE', '#ffe03c');
+    if (p.nyx) msg('NYX NON PUO USARE FARMACI', '#ff3df2');
+    else if (!p.meds) msg('NESSUN FARMACO CON TE', '#ffe03c');
     else if (p.medOn) msg('CURA GIA IN CORSO', '#ffe03c');
     else if (p.hp >= maxHP) msg('VITA GIA PIENA', '#5cff7a');
     else {
@@ -5048,6 +5254,7 @@ function update(dt) {
     buildFlow(pBody.x, pBody.y);
   }
   for (const e of enemies) updateEnemy(e, dt);
+  mateSignals(dt);
   for (let i = 0; i < enemies.length; i++) {
     const a = enemies[i],
       A = body(a);
@@ -5105,6 +5312,16 @@ function update(dt) {
               b.dead = true;
               break;
             }
+      } else if (b.tb != null && b.tb >= 0 && !(pAvail && b.tb === active)) {
+        // colpo diretto a un biker lasciato con Tab
+        const m = team[b.tb];
+        if (PREY_ST.includes(m.status) && m.hp > 0) {
+          const q = mateBody(m);
+          if (dist(q.x, q.y, b.x, b.y) < 7) {
+            damageMate(m, b.dmg, b.o === 'c' ? 'police' : 'xeno', b.from, 'weapon');
+            b.dead = true;
+          }
+        }
       } else if (pAvail && dist(pBody.x, pBody.y, b.x, b.y) < (team[active].inCar ? 11 : 7)) {
         damagePlayer(b.dmg, b.o === 'c' ? 'police' : 'xeno', b.from, 'weapon');
         b.dead = true;
@@ -5194,7 +5411,9 @@ function update(dt) {
   if (respawnT <= 0) {
     respawnT = 60;
     // durante la tregua gli Xeno non aumentano se sono gia' 15 o piu'
-    if (E < NIGHT && !meta.tut && noSpawnT <= 0 && cityXeno() < (truceOn() ? TRUCE_CAP : 20)) spawnXeno();
+    // missione stadio: per i primi 5 minuti nessun rinforzo (quelli dello stadio arrivano a parte)
+    if (E < NIGHT && !meta.tut && noSpawnT <= 0 && !stadCalm() && cityXeno() < (truceOn() ? TRUCE_CAP : 20))
+      spawnXeno();
   }
   // gli Xeno della missione stadio non contano per quota 20
   if (cityXeno() >= 20) {
@@ -5219,6 +5438,7 @@ function update(dt) {
       sfx('nitro');
       msg('NOVA SI TRASFORMA IN NYX, DEA DELLA NOTTE', '#ff3df2');
       msg('PORTALA IN RIMESSA PRIMA CHE SI CONSUMI', '#b48cff');
+      nyxMeds(ap);
     }
   }
   if (ap && ap.nyx && ap === team[active]) {
@@ -5245,6 +5465,7 @@ function update(dt) {
         c: R() < 0.5 ? '#ff3df2' : '#b48cff',
         sz: 1,
       });
+    nyxDelivery(ap, dt); // consegne di Nyx: ospedale, NASA e centro alieni
     if (!ceremony && inGarage(pBody.x, pBody.y)) {
       const fol = enemies.filter(e => e.follow);
       if (!fol.length) {
@@ -5417,14 +5638,21 @@ function updateEnemy(e, dt) {
     followMove(e, dt);
     return;
   }
-  const pb = pBody,
+  // bersaglio: il biker giocante oppure quello lasciato con Tab mentre lo inseguiva
+  const tb = preyOf(e);
+  const pb = tb ? mateBody(tb) : pBody,
     eb = body(e),
     d = dist(eb.x, eb.y, pb.x, pb.y);
+  const strike = (dmg, kind) => (tb ? damageMate(tb, dmg, 'xeno', e, kind) : damagePlayer(dmg, 'xeno', e, kind));
+  // il campo di flusso porta solo al biker giocante: per quello lasciato si usa il grafo delle strade
+  const toward = (ox, oy) => (tb ? chasePoint(e, ox, oy, pb.x, pb.y, dt) : flowDir(ox, oy));
   e.cd -= dt;
   e.hitT -= dt;
   e.punchT -= dt;
   // tregua di Nova: nessuno Xeno attacca (tranne il Gold)
-  const safe = !pAvail || inGarage(pb.x, pb.y) || (truceOn() && e.kind !== 'gold');
+  const safe = tb
+    ? truceOn() && e.kind !== 'gold'
+    : !pAvail || inGarage(pb.x, pb.y) || (truceOn() && e.kind !== 'gold');
   if (e.state === 'wander') {
     if (!safe && (d < 110 || (d < 250 && los(eb.x, eb.y, pb.x, pb.y)))) {
       e.state = 'chase';
@@ -5437,7 +5665,8 @@ function updateEnemy(e, dt) {
       return;
     }
   }
-  if (d > 650 || safe) {
+  if (d > (tb ? PREY_FAR : 650) || safe) {
+    e.prey = null;
     e.onFoot = false;
     e.lchg = 0;
     e.state = 'wander';
@@ -5463,7 +5692,7 @@ function updateEnemy(e, dt) {
       let tx = pb.x,
         ty = pb.y;
       if (!sees) {
-        const f = flowDir(e.fx, e.fy);
+        const f = toward(e.fx, e.fy);
         if (f) {
           tx = f.x;
           ty = f.y;
@@ -5480,7 +5709,7 @@ function updateEnemy(e, dt) {
       if (d < 14 && e.cd <= 0) {
         e.cd = e.punch.cd * 1.25;
         e.punchT = 0.12;
-        damagePlayer(e.punch.dmg, 'xeno', e, 'punch');
+        strike(e.punch.dmg, 'punch');
         pop(pb.x, pb.y - 22, 'POW!', '#ff9de6');
         sfx('punch');
       }
@@ -5497,7 +5726,7 @@ function updateEnemy(e, dt) {
         e.cd = 2.6;
         fx.push({ k: 'laser', x: e.x, y: e.y, a: e.a, t: 0, dur: 0.35, r: w.rad, c: '#ff8a1f', own: e });
         sfx('laser');
-        if (d < w.rad + 8) damagePlayer(ENEMY_LASER_DMG, 'xeno', e, 'weapon');
+        if (d < w.rad + 8) strike(ENEMY_LASER_DMG, 'weapon');
       }
       return;
     }
@@ -5511,7 +5740,7 @@ function updateEnemy(e, dt) {
   let tx = pb.x,
     ty = pb.y;
   if (!sees) {
-    const f = flowDir(e.x, e.y);
+    const f = toward(e.x, e.y);
     if (f) {
       tx = f.x;
       ty = f.y;
@@ -5533,6 +5762,7 @@ function updateEnemy(e, dt) {
         o: 'e',
         c: ACID,
         from: e,
+        tb: tb ? tb.i : -1,
       });
       e.cd = w.cd * 1.5;
       fx.push({ k: 'flash', x: e.x + Math.cos(a) * 9, y: e.y + Math.sin(a) * 9, t: 0, dur: 0.08, r: 12, c: ACID });
@@ -5541,7 +5771,7 @@ function updateEnemy(e, dt) {
   } else if (w && w.k === 'melee') {
     if (d < w.rad + 5 && e.cd <= 0) {
       e.cd = w.cd * 1.3;
-      damagePlayer(w.dmg, 'xeno', e, 'weapon');
+      strike(w.dmg, 'weapon');
       fx.push({
         k: w.style,
         x: e.x,
@@ -5668,13 +5898,19 @@ function updatePolice(c, dt) {
       msg('AGENTI A TERRA! ' + K('use') + " A PIEDI VICINO ALL'AUTO PER RUBARLA", '#3a7bff');
     return;
   }
-  const pb = pBody,
+  // bersaglio: il biker giocante oppure quello lasciato con Tab mentre lo inseguivano
+  const tb = preyOf(c);
+  const pb = tb ? mateBody(tb) : pBody,
     d = dist(c.x, c.y, pb.x, pb.y),
-    safe = !pAvail || inGarage(pb.x, pb.y);
+    safe = tb ? false : !pAvail || inGarage(pb.x, pb.y),
+    far = d > (tb ? PREY_FAR : 700);
+  const toward = (o, ox, oy) => (tb ? chasePoint(o, ox, oy, pb.x, pb.y, dt) : flowDir(ox, oy));
   const out = alive.filter(k => k.out);
-  if (c.leave || safe || d > 700) {
+  if (c.quit > 0) c.quit -= dt; // ha lasciato l'inseguimento al cambio biker
+  if (c.leave || safe || far || c.quit > 0) {
+    c.prey = null;
     if (!out.length) {
-      if (d > 700 || safe || c.leave) c.state = 'patrol';
+      c.state = 'patrol';
       wander(c, dt, BASE * 0.75, 6);
     } else recallCops(c, out, dt);
     c.arrest = 0;
@@ -5699,7 +5935,7 @@ function updatePolice(c, dt) {
     let tx = pb.x,
       ty = pb.y;
     if (!sees) {
-      const f = flowDir(c.x, c.y);
+      const f = toward(c, c.x, c.y);
       if (f) {
         tx = f.x;
         ty = f.y;
@@ -5722,14 +5958,14 @@ function updatePolice(c, dt) {
   }
   c.v *= Math.pow(0.85, dt * 60);
   let touching = false;
-  const p = team[active];
+  const p = tb || team[active];
   for (const k of out) {
     const dk = dist(k.x, k.y, pb.x, pb.y);
     const ks = los(k.x, k.y, pb.x, pb.y);
     let tx = pb.x,
       ty = pb.y;
     if (!ks) {
-      const f = flowDir(k.x, k.y);
+      const f = toward(k, k.x, k.y);
       if (f) {
         tx = f.x;
         ty = f.y;
@@ -5754,17 +5990,22 @@ function updatePolice(c, dt) {
         dmg: 5,
         o: 'c',
         c: '#9fd4ff',
+        tb: tb ? tb.i : -1,
       });
       k.cd = 0.9;
       sfx('shoot');
     }
-    if (dk < 15 && (p.onFoot || p.inCar || Math.abs(p.v) < 25)) touching = true;
+    if (dk < 15 && (p.onFoot || p.inCar || p.status === 'fetch' || Math.abs(p.v) < 25)) touching = true;
   }
   c.arrest = touching ? c.arrest + dt : Math.max(0, c.arrest - dt * 0.5);
   if (c.arrest >= 1.2) {
     c.arrest = 0;
     p.lastSrc = 'police';
     p.hp = 0;
+    if (tb) {
+      c.prey = null;
+      defeat(tb); // il biker lasciato con Tab viene arrestato
+    }
   }
 }
 function recallCops(c, out, dt) {
@@ -6508,7 +6749,8 @@ const STAD_OPEN = [2 * 3600, 6 * 3600, 11 * 3600], // 20:00, 00:00, 05:00
   STAD_N = 12,
   STAD_RESPAWN = 5, // rinforzi veloci se in citta' non ci sono 12 Xeno
   STAD_STUCK = 120, // uno Xeno bloccato per strada viene considerato arrivato
-  STAD_ESCORT = 180; // meno di 6 abbattuti: 3 minuti per liberare gli ostaggi
+  STAD_ESCORT = 180, // meno di 6 abbattuti: 3 minuti per liberare gli ostaggi
+  STAD_CALM = 300; // primi 5 minuti della missione: niente rinforzi normali in citta'
 let stad = null, // {phase:'siege'|'enter'|'fight'|'ransom', t, three, killed, n, need, spawnT, hostages, hold, bonus}
   stadRuns = 0,
   stadWarnT = 0;
@@ -6526,6 +6768,8 @@ const inMission = b => missionLock() && stad.three.includes(b.i);
 const holdIdle = b => blockT > 0 || inMission(b);
 const cityXeno = () => enemies.reduce((n, e) => n + (e.stad ? 0 : 1), 0);
 const stadXeno = () => enemies.reduce((n, e) => n + (e.stad && !e.dead ? 1 : 0), 0);
+// primi 5 minuti della missione: nessun rinforzo (tranne gli Xeno che servono allo stadio)
+const stadCalm = () => !!stad && stad.calm > 0;
 const stadNext = () => (stadRuns < STAD_OPEN.length ? STAD_OPEN[stadRuns] : null);
 
 // ---------- avvio ----------
@@ -6544,7 +6788,16 @@ function checkStadiumStart(p) {
 function startStadium(p, mates) {
   endNyx(p, '');
   stadRuns++;
-  stad = { phase: 'siege', t: 0, three: [p.i, ...mates.map(m => m.i)], killed: 0, n: 0, need: STAD_N, spawnT: STAD_RESPAWN };
+  stad = {
+    phase: 'siege',
+    t: 0,
+    three: [p.i, ...mates.map(m => m.i)],
+    killed: 0,
+    n: 0,
+    need: STAD_N,
+    spawnT: STAD_RESPAWN,
+    calm: STAD_CALM,
+  };
   for (const m of mates) m.waitT = 0;
   // non nascono Xeno nuovi: si radunano quelli gia' in citta' (i piu' vicini allo stadio)
   recruitXeno();
@@ -6553,6 +6806,7 @@ function startStadium(p, mates) {
   sfx('siren');
   msg('MISSIONE STADIO ' + stadRuns + '/3: GLI XENO DELLA CITTA SI RADUNANO ALLO STADIO!', '#ff4d6d');
   if (stad.need > 0) msg('IN CITTA NE MANCANO ' + stad.need + ': RINFORZI OGNI ' + STAD_RESPAWN + 'S', '#ff9de6');
+  msg('PER 5 MINUTI NESSUN RINFORZO XENO IN CITTA', '#c6ff3a');
   msg('SI COMBATTE SOLO CON ' + stad.three.map(i => team[i].name).join(', ') + ' QUANDO SONO DENTRO TUTTI E 12', '#9fd4ff');
 }
 // arruola uno Xeno per l'assedio: va alla sua entrata
@@ -6670,6 +6924,7 @@ function stadiumMove(e, dt) {
 function updateStadium(dt) {
   stadWarnT -= dt;
   if (!stad) return;
+  if (stad.calm > 0 && (stad.calm -= dt) <= 0) msg('STADIO: FINITI I 5 MINUTI SENZA RINFORZI', '#ff9de6');
   if (stad.phase === 'siege') {
     stad.t += dt;
     if (stad.need > 0) {
@@ -7441,7 +7696,7 @@ const CAMPO_COST = 2500,
 let campo = null,
   wakes = 0; // sveglie che si possono comprare
 function resetCampo() {
-  campo = { nyxOnce: false, phase: null, t: 0, calls: [], chk: 0 };
+  campo = { nyxOnce: false, phase: null, t: 0, calls: [], chk: 0, deliv: [], delivDone: false };
   wakes = 0;
 }
 resetCampo();
@@ -7688,16 +7943,66 @@ function campoGather() {
     }
   if (nx) msg('ATTENZIONE: ANCHE I ' + nx + ' XENO IN CITTA VANNO X1.2', '#ff4d6d');
 }
+// ---------- consegne di Nyx (una sola volta per partita) ----------
+// durante la stessa trasformazione Nyx porta 3 fedeli all'ospedale, 3 alla NASA e 3 al centro alieni:
+// premio 4 sveglie del Campo Nyx. Se torna Nova prima di finire, le consegne ripartono da zero.
+const NYX_DELIV = ['hosp', 'nasa', 'alien'],
+  NYX_DELIV_N = 3,
+  NYX_DELIV_WAKES = 4;
+let nyxDelWarnT = 0;
+function nyxDelivery(p, dt) {
+  nyxDelWarnT -= dt;
+  if (!p || !p.nyx || campo.delivDone || meta.tut || ceremony) return;
+  for (const t of NYX_DELIV) {
+    if (campo.deliv.includes(t)) continue;
+    const s = shops.find(x => x.type === t);
+    if (!s || shopOff(s) || dist(pBody.x, pBody.y, s.x, s.y) > 40) continue;
+    const fol = enemies
+      .filter(e => e.follow && !e.dead && !e.kneel)
+      .sort((a, b) => dist(a.x, a.y, s.x, s.y) - dist(b.x, b.y, s.x, s.y));
+    if (fol.length < NYX_DELIV_N) {
+      if (nyxDelWarnT <= 0) {
+        nyxDelWarnT = 3;
+        msg('NYX: SERVONO ' + NYX_DELIV_N + ' FEDELI DA CONSEGNARE (' + fol.length + ')', '#b48cff');
+      }
+      continue;
+    }
+    for (const e of fol.slice(0, NYX_DELIV_N)) {
+      e.dead = true;
+      dispersed++;
+      freeCaptives(e);
+      spark(e.x, e.y, '#b48cff', 14, 80);
+      fx.push({ k: 'flash', x: e.x, y: e.y, t: 0, dur: 0.5, r: 30, c: '#b48cff' });
+    }
+    campo.deliv.push(t);
+    sfx('cash');
+    msg('NYX CONSEGNA 3 XENO: ' + s.name + ' (' + campo.deliv.length + '/' + NYX_DELIV.length + ')', '#ff3df2');
+    if (campo.deliv.length >= NYX_DELIV.length) {
+      campo.delivDone = true;
+      wakes += NYX_DELIV_WAKES;
+      sfx('nitro');
+      msg('CONSEGNE DI NYX COMPLETATE: ' + NYX_DELIV_WAKES + ' SVEGLIE DEL CAMPO NYX ALLA NASA', '#ff3df2');
+    }
+  }
+}
+// Nyx torna Nova: se non le ha finite, le consegne ripartono da zero
+function nyxDelivReset() {
+  if (campo.delivDone || !campo.deliv.length) return;
+  campo.deliv = [];
+  msg('CONSEGNE DI NYX INTERROTTE: RIPARTONO DA ZERO', '#c9c2e6');
+}
 // velocita' degli Xeno toccati dalla trasmissione
 const xenoCampo = e => (e.cz ? CAMPO_MUL : 1);
 
 // ---------- salvataggio ----------
-const campoSave = () => ({ ...campo, calls: campo.calls.slice(), wakes });
+const campoSave = () => ({ ...campo, calls: campo.calls.slice(), deliv: campo.deliv.slice(), wakes });
 function loadCampo(d) {
   resetCampo();
   if (!d) return;
   Object.assign(campo, d);
   campo.calls = Array.isArray(d.calls) ? d.calls.slice() : [];
+  campo.deliv = Array.isArray(d.deliv) ? d.deliv.slice() : [];
+  campo.delivDone = !!d.delivDone;
   wakes = d.wakes || 0;
   delete campo.wakes;
 }
@@ -9014,8 +9319,8 @@ function drawHUD() {
     pb = body(p),
     R0 = ROSTER[p.i];
   panel(4, 4, 198, 78);
-  ctx.drawImage(p.por, 9, 9);
-  if (p.nyx) {
+  const art = drawPortrait(R0, p.por, 9, 9, p.nyx);
+  if (p.nyx && !art) {
     ctx.fillStyle = 'rgba(180,60,255,.4)';
     ctx.fillRect(9, 9, 24, 24);
   }
@@ -9257,6 +9562,13 @@ function drawHUD() {
   mark(garage.cx, garage.cy, blink(2) ? '#ff3df2' : '#ffffff', 4);
   if (stad) mark(stadium.cx, stadium.cy, blink(3) ? '#ff2b4a' : '#ff6ec7', 4);
   for (const b of team) if (b.i !== active && AVAIL(b.status)) mark(b.x, b.y, b.ui, 2);
+  // segnale sul radar: uno Xeno e' passato entro 50 metri da un biker lasciato in citta' (3 secondi)
+  for (const b of team)
+    if (b.i !== active && b.sigT > 0) {
+      const q = mateBody(b);
+      if (blink(6)) mark(q.x, q.y, '#ff2b4a', 6);
+      mark(q.x, q.y, b.ui, 3);
+    }
   if (capE && blink(3)) mark(capE.x, capE.y, '#ff3df2', 3);
   for (const e of enemies) if (e.kind) mark(e.x, e.y, XK[e.kind].c, 3, e.kind !== 'gold');
   if (advOn && blink(3)) {
@@ -9296,6 +9608,19 @@ function drawHUD() {
     strip(ct, AX, ay, '#b48cff');
     ay += 12;
   }
+  const ny = team[active];
+  if (state === 'play' && ny && ny.nyx && !campo.delivDone && !meta.tut) {
+    const lab = { hosp: 'OSPEDALE', nasa: 'NASA', alien: 'ALIENI' };
+    strip(
+      'NYX CONSEGNE 3 FEDELI: ' +
+        NYX_DELIV.map(t => lab[t] + (campo.deliv.includes(t) ? ' OK' : ' -')).join(' ') +
+        ' = 4 SVEGLIE',
+      AX,
+      ay,
+      '#ff3df2',
+    );
+    ay += 12;
+  }
   if (wakes > 0 && !meta.tut) {
     strip('SVEGLIE DEL CAMPO NYX: ' + wakes + ' (CENTRO NASA, ' + WAKE_COST + '$)', AX, ay, '#ff3df2');
     ay += 12;
@@ -9327,6 +9652,10 @@ function drawHUD() {
               ];
     strip(t[0], AX, ay, t[1]);
     ay += 12;
+    if (stadCalm()) {
+      strip('STADIO: NESSUN RINFORZO IN CITTA PER ' + fmt(stad.calm), AX, ay, '#c6ff3a');
+      ay += 12;
+    }
   } else {
     const h = stadiumHint(pb);
     if (h) {
@@ -9494,7 +9823,11 @@ function drawBigMap() {
     if (t.status === 'captured') {
       const e = enemies.find(e => e.id === t.captor);
       if (e) dot(e.x, e.y, '#ff3df2', 4);
-    } else if (t.status !== 'dead' && t.i !== active) dot(t.x, t.y, t.ui, 3);
+    } else if (t.status !== 'dead' && t.i !== active) {
+      dot(t.x, t.y, t.ui, 3);
+      // segnale: uno Xeno e' passato entro 50 metri dal biker lasciato in citta'
+      if (t.sigT > 0 && blink(6)) dot(t.x, t.y, '#ff2b4a', 7);
+    }
   }
   for (const m of landmarks) {
     const [a, b2] = P(m.x, m.y);
@@ -9614,7 +9947,7 @@ function drawTitle(dt) {
       ctx.fillRect(x + cw - 2, y, 2, chh);
     }
     if (!r._por) r._por = portrait(r);
-    ctx.drawImage(r._por, x + 5, y + 5);
+    drawPortrait(r, r._por, x + 5, y + 5);
     if (!r._spr)
       r._spr = bikeSprite(r.color, r.rim, true, false, '#1e1a28', r.color === '#16121f' ? '#2a2440' : r.color, r.visor);
     ctx.save();
