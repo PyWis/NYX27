@@ -35,6 +35,7 @@ let money = 0,
   saveT = 0;
 let churchCD = 0,
   noSpawnT = 0,
+  noSpawnBy = null, // chi ha fermato i rinforzi: null = chiesa, 'wake' = sveglia del Campo Nyx
   policeOp = null,
   gunMenu = null,
   mapOpen = false,
@@ -263,6 +264,7 @@ function resetRun() {
   policeCD = 0;
   churchCD = 0;
   noSpawnT = 0;
+  noSpawnBy = null;
   policeOp = null;
   gunMenu = null;
   mapOpen = false;
@@ -426,6 +428,7 @@ function serialize() {
     nextEid,
     churchCD,
     noSpawnT,
+    noSpawnBy,
     policeOp,
     dispersed,
     maxHP,
@@ -564,6 +567,7 @@ function loadGame(S) {
   stad = S.stad || null;
   stadRuns = S.stadRuns || 0;
   ({ money, kills, copKills, garageMeds, xenoFullT, lowT, respawnT, nextEid, churchCD, noSpawnT, policeOp } = S);
+  noSpawnBy = S.noSpawnBy || null;
   maxHP = S.maxHP || 100;
   team = makeTeam();
   S.team.forEach((d, i) => {
@@ -1442,7 +1446,8 @@ const SHOP_ACT = {
         msg('MATRIMONIO: ZEPHYR DEVE ASPETTARE IN CHIESA (' + K('switch') + ') E POI ARRIVA VESPER', '#ff6ec7');
       else if (churchCD > 0) msg('LA CHIESA TI ASCOLTERA TRA ' + fmtL(churchCD), '#ffe03c');
       else {
-        noSpawnT = 600;
+        noSpawnT = Math.max(noSpawnT, 600);
+        noSpawnBy = null;
         churchCD = 3600;
         sfx('charge');
         msg('PREGHIERA ACCOLTA: NESSUN NUOVO XENO PER 10 MIN', '#e6e0ff');
@@ -2519,7 +2524,8 @@ function update(dt) {
   churchCD = Math.max(0, churchCD - waitDt(dt));
   if (noSpawnT > 0) {
     noSpawnT -= dt;
-    if (noSpawnT <= 0) msg('LA PROTEZIONE DELLA CHIESA E FINITA', '#e6e0ff');
+    if (noSpawnT <= 0)
+      msg(noSpawnBy === 'wake' ? 'LA CALMA DELLA SVEGLIA E FINITA' : 'LA PROTEZIONE DELLA CHIESA E FINITA', '#e6e0ff');
   }
   respawnT -= dt;
   if (respawnT <= 0) {

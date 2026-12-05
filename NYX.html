@@ -2921,6 +2921,7 @@ let money = 0,
   saveT = 0;
 let churchCD = 0,
   noSpawnT = 0,
+  noSpawnBy = null, // chi ha fermato i rinforzi: null = chiesa, 'wake' = sveglia del Campo Nyx
   policeOp = null,
   gunMenu = null,
   mapOpen = false,
@@ -3149,6 +3150,7 @@ function resetRun() {
   policeCD = 0;
   churchCD = 0;
   noSpawnT = 0;
+  noSpawnBy = null;
   policeOp = null;
   gunMenu = null;
   mapOpen = false;
@@ -3312,6 +3314,7 @@ function serialize() {
     nextEid,
     churchCD,
     noSpawnT,
+    noSpawnBy,
     policeOp,
     dispersed,
     maxHP,
@@ -3450,6 +3453,7 @@ function loadGame(S) {
   stad = S.stad || null;
   stadRuns = S.stadRuns || 0;
   ({ money, kills, copKills, garageMeds, xenoFullT, lowT, respawnT, nextEid, churchCD, noSpawnT, policeOp } = S);
+  noSpawnBy = S.noSpawnBy || null;
   maxHP = S.maxHP || 100;
   team = makeTeam();
   S.team.forEach((d, i) => {
@@ -4328,7 +4332,8 @@ const SHOP_ACT = {
         msg('MATRIMONIO: ZEPHYR DEVE ASPETTARE IN CHIESA (' + K('switch') + ') E POI ARRIVA VESPER', '#ff6ec7');
       else if (churchCD > 0) msg('LA CHIESA TI ASCOLTERA TRA ' + fmtL(churchCD), '#ffe03c');
       else {
-        noSpawnT = 600;
+        noSpawnT = Math.max(noSpawnT, 600);
+        noSpawnBy = null;
         churchCD = 3600;
         sfx('charge');
         msg('PREGHIERA ACCOLTA: NESSUN NUOVO XENO PER 10 MIN', '#e6e0ff');
@@ -5405,7 +5410,8 @@ function update(dt) {
   churchCD = Math.max(0, churchCD - waitDt(dt));
   if (noSpawnT > 0) {
     noSpawnT -= dt;
-    if (noSpawnT <= 0) msg('LA PROTEZIONE DELLA CHIESA E FINITA', '#e6e0ff');
+    if (noSpawnT <= 0)
+      msg(noSpawnBy === 'wake' ? 'LA CALMA DELLA SVEGLIA E FINITA' : 'LA PROTEZIONE DELLA CHIESA E FINITA', '#e6e0ff');
   }
   respawnT -= dt;
   if (respawnT <= 0) {
@@ -7684,6 +7690,8 @@ function loadDark(d) {
 //  - si entra nei 30 minuti con meno di 3 Xeno e se ne esce, senza vincere, dopo almeno 5 minuti:
 //    una sveglia da comprare (1000$) ogni 5 minuti resistiti
 //  - ogni sveglia porta avanti tutti i timer di 15 minuti, senza far nascere nuovi Xeno
+//  - serve che in citta' ci siano almeno 5 Xeno: se sono meno, prima arrivano 5 nuovi Xeno,
+//    poi parte la sveglia e per 5 minuti non arrivano rinforzi (niente vittoria facile)
 // =====================================================================
 const CAMPO_COST = 2500,
   CAMPO_FROM = 5 * 3600, // 23:00
@@ -7691,7 +7699,9 @@ const CAMPO_COST = 2500,
   CAMPO_MUL = 1.2,
   WAKE_COST = 1000,
   WAKE_STEP = 5 * 60, // una sveglia ogni 5 minuti resistiti sotto quota 3
-  WAKE_SKIP = 15 * 60; // ogni sveglia: +15 minuti a tutti i timer
+  WAKE_SKIP = 15 * 60, // ogni sveglia: +15 minuti a tutti i timer
+  WAKE_MIN_X = 5, // Xeno minimi in citta' per la sveglia
+  WAKE_CALM = 5 * 60; // se sono stati evocati: 5 minuti senza rinforzi
 // campo: {nyxOnce, phase: null|'charge'|'back'|'gather'|'done', t, calls:[i], chk}
 let campo = null,
   wakes = 0; // sveglie che si possono comprare
@@ -7739,8 +7749,22 @@ function buyWake() {
   wakes--;
   sfx('cash');
   sfx('switch');
+  // almeno 5 Xeno in citta': altrimenti il salto porterebbe alla vittoria sotto quota 3
+  const called = cityXeno() < WAKE_MIN_X ? WAKE_MIN_X : 0;
+  for (let k = 0; k < called; k++) spawnXeno();
+  if (called) {
+    sfx('alert');
+    msg('MENO DI ' + WAKE_MIN_X + ' XENO: LA SVEGLIA NE RICHIAMA ' + called + ' IN CITTA', '#ff4d6d');
+  }
   skipTimers(WAKE_SKIP);
   msg('SVEGLIA DEL CAMPO NYX: TUTTI I TIMER AVANTI DI 15 MIN - ORE ' + hhmm(meta.gameT), '#b48cff');
+  if (called && state !== 'end') {
+    if (noSpawnT < WAKE_CALM) {
+      noSpawnT = WAKE_CALM;
+      noSpawnBy = 'wake';
+    }
+    msg('NESSUN NUOVO XENO PER 5 MIN', '#e6e0ff');
+  }
 }
 // voci del centro NASA che si aggiungono a quelle di sempre: se ce n'e' almeno una si apre un menu
 function nasaExtras(p) {
@@ -9270,7 +9294,7 @@ function drawTopBar() {
   txt('XENO ' + xn + '/20' + (xs ? ' +' + xs : ''), 290, 8, xc);
   bar(280, 18, 96, 4, xn / 20, xc);
   txt(
-    E >= NIGHT ? 'ALBA: NIENTE RINFORZI' : noSpawnT > 0 ? 'CHIESA STOP ' + fmt(noSpawnT) : 'RINFORZO ' + fmt(respawnT),
+    E >= NIGHT ? 'ALBA: NIENTE RINFORZI' : noSpawnT > 0 ? (noSpawnBy === 'wake' ? 'SVEGLIA STOP ' : 'CHIESA STOP ') + fmt(noSpawnT) : 'RINFORZO ' + fmt(respawnT),
     280,
     26,
     noSpawnT > 0 ? '#e6e0ff' : '#ff9de6',
