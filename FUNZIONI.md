@@ -166,7 +166,7 @@ Il comando passa al biker disponibile successivo. Se non ce n'è nessuno si aspe
 | Doppie pistole | Armeria (solo Atlas e Sel) | 5000$ a testa | **Solo per l'auto nera**, non si usano in moto: a bordo il compagno spara 2 colpi da 5 danni ogni 0,4 s. Finché l'auto nera non è stata fatta Atlas e Sel in armeria comprano solo queste; dopo possono comprare una seconda arma qualsiasi (10000$) da usare in moto. |
 | Obbligazione | Banca | 1000$ | +40$ al minuto per 30 minuti. |
 | Trasmissione a Campo Nyx | Centro NASA (solo Nova, dalle 23:00) | 2500$ | Tutte le moto x1,2 (vedi §8). |
-| Sveglia del Campo Nyx | Centro NASA | 1000$ | Tutti i timer avanti di 15 minuti, senza nuovi Xeno (vedi §8). |
+| Sveglia del Campo Nyx | Centro NASA | 1000$ | Tutti i timer avanti di 15 minuti, senza nuovi Xeno; servono almeno 5 Xeno in città (vedi §8). |
 | Radar avanzato | Centro NASA (solo Akira) | 10000$ | Per tutto il team (vedi §8). |
 
 ---
@@ -293,6 +293,8 @@ Ogni 15 minuti un negozio cerca un corriere. Prendi il pacco e consegnalo al neg
 - **Effetto:** tutti i timer vanno avanti di **15 minuti di gioco** (orologio della notte, ricariche, cure, fuori gioco,
   catture, cooldown, scudi, missioni, Xeno Silver e assedio del Gold...), **senza far nascere nuovi Xeno**
   (il prossimo rinforzo resta dov'era). Gli Xeno restano fermi dove sono.
+- **Almeno 5 Xeno in città:** se all'acquisto sono meno di 5, prima arrivano gli Xeno che mancano per fare 5,
+  poi parte la sveglia e per **5 minuti non arrivano rinforzi** (così il salto non regala la vittoria sotto quota 3).
 
 ### Radar avanzato (Akira al centro NASA)
 - Costa **10000$** e vale per **tutto il team**. Akira al centro NASA può comprare solo questo.

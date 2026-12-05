@@ -388,7 +388,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     lowT = 11 * 60 + 5;
     update(STEP);
     const got = wakes;
-    enemies.length = 2;
+    while (enemies.length < 5) spawnXeno();
     const offer = nasaExtras(team[active]).some(i => /SVEGLIA/.test(i.t));
     money = 1000;
     respawnT = 37;
@@ -421,6 +421,22 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     r,
   );
   ok(r.n === 0 && r.rt === 37, 'Sveglia: nessun nuovo Xeno', r);
+  r = await ev(() => {
+    newGame(0, 'classic');
+    resetWeather();
+    respawnT = 1e9;
+    enemies.length = 1;
+    wakes = 1;
+    money = 1000;
+    buyWake();
+    return { n: cityXeno(), end: state, ns: noSpawnT, by: noSpawnBy, low: lowT, w: wakes };
+  });
+  ok(
+    r.n === 5 && r.end !== 'end' && r.w === 0,
+    'Sveglia: con meno di 5 Xeno ne arrivano fino a 5 e niente vittoria facile',
+    r,
+  );
+  ok(Math.abs(r.ns - 300) < 1e-9 && r.by === 'wake', 'Sveglia: dopo gli Xeno evocati 5 minuti senza rinforzi', r);
 
   console.log('stadio: 5 minuti senza rinforzi');
   r = await ev(() => {

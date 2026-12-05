@@ -194,7 +194,7 @@ function drawTopBar() {
   txt('XENO ' + xn + '/20' + (xs ? ' +' + xs : ''), 290, 8, xc);
   bar(280, 18, 96, 4, xn / 20, xc);
   txt(
-    E >= NIGHT ? 'ALBA: NIENTE RINFORZI' : noSpawnT > 0 ? 'CHIESA STOP ' + fmt(noSpawnT) : 'RINFORZO ' + fmt(respawnT),
+    E >= NIGHT ? 'ALBA: NIENTE RINFORZI' : noSpawnT > 0 ? (noSpawnBy === 'wake' ? 'SVEGLIA STOP ' : 'CHIESA STOP ') + fmt(noSpawnT) : 'RINFORZO ' + fmt(respawnT),
     280,
     26,
     noSpawnT > 0 ? '#e6e0ff' : '#ff9de6',
