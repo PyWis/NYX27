@@ -293,7 +293,7 @@ Ogni 15 minuti un negozio cerca un corriere. Prendi il pacco e consegnalo al neg
 - **Effetto:** tutti i timer vanno avanti di **15 minuti di gioco** (orologio della notte, ricariche, cure, fuori gioco,
   catture, cooldown, scudi, missioni, Xeno Silver e assedio del Gold...), **senza far nascere nuovi Xeno**
   (il prossimo rinforzo resta dov'era). Gli Xeno restano fermi dove sono.
-- **Almeno 5 Xeno in città:** se all'acquisto sono meno di 5, prima arrivano gli Xeno che mancano per fare 5,
+- **Almeno 5 Xeno in città:** se all'acquisto sono meno di 5, prima arrivano **5 nuovi Xeno**,
   poi parte la sveglia e per **5 minuti non arrivano rinforzi** (così il salto non regala la vittoria sotto quota 3).
 
 ### Radar avanzato (Akira al centro NASA)

@@ -141,7 +141,7 @@ insieme (vedi `FUNZIONI.md`, §8).
   regala a tutte le moto **x1,2**; anche gli Xeno in gioco in quel momento (non i successivi) vanno x1,2.
 - **Sveglia del Campo Nyx:** uscendo senza vittoria dai 30 minuti sotto quota 3 dopo almeno 5 minuti, si guadagna
   una sveglia ogni 5 minuti resistiti: al centro NASA (1000$) porta avanti tutti i timer di 15 minuti senza nuovi Xeno.
-  Servono almeno 5 Xeno in città: se sono meno arrivano quelli che mancano e poi, dopo la sveglia, 5 minuti senza rinforzi.
+  Servono almeno 5 Xeno in città: se sono meno ne arrivano 5 e poi, dopo la sveglia, 5 minuti senza rinforzi.
 - **Nyx e i farmaci:** Nyx non può avere farmaci: alla trasformazione ognuno diventa +10 di vita, e un farmaco in corso
   le dà il 10% della vita massima (mai oltre il massimo). Niente farmacia e niente ospedale per Nyx.
 - **Consegne di Nyx:** una volta per partita, nella stessa trasformazione, Nyx porta 3 fedeli all'ospedale, 3 alla NASA

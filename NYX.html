@@ -7690,8 +7690,8 @@ function loadDark(d) {
 //  - si entra nei 30 minuti con meno di 3 Xeno e se ne esce, senza vincere, dopo almeno 5 minuti:
 //    una sveglia da comprare (1000$) ogni 5 minuti resistiti
 //  - ogni sveglia porta avanti tutti i timer di 15 minuti, senza far nascere nuovi Xeno
-//  - serve che in citta' ci siano almeno 5 Xeno: se sono meno, prima arrivano gli Xeno che mancano
-//    per fare 5, poi parte la sveglia e per 5 minuti non arrivano rinforzi (niente vittoria facile)
+//  - serve che in citta' ci siano almeno 5 Xeno: se sono meno, prima arrivano 5 nuovi Xeno,
+//    poi parte la sveglia e per 5 minuti non arrivano rinforzi (niente vittoria facile)
 // =====================================================================
 const CAMPO_COST = 2500,
   CAMPO_FROM = 5 * 3600, // 23:00
@@ -7750,14 +7750,11 @@ function buyWake() {
   sfx('cash');
   sfx('switch');
   // almeno 5 Xeno in citta': altrimenti il salto porterebbe alla vittoria sotto quota 3
-  let called = 0;
-  while (cityXeno() < WAKE_MIN_X) {
-    spawnXeno();
-    called++;
-  }
+  const called = cityXeno() < WAKE_MIN_X ? WAKE_MIN_X : 0;
+  for (let k = 0; k < called; k++) spawnXeno();
   if (called) {
     sfx('alert');
-    msg('LA SVEGLIA RICHIAMA ' + called + ' XENO IN CITTA (SERVONO ' + WAKE_MIN_X + ')', '#ff4d6d');
+    msg('MENO DI ' + WAKE_MIN_X + ' XENO: LA SVEGLIA NE RICHIAMA ' + called + ' IN CITTA', '#ff4d6d');
   }
   skipTimers(WAKE_SKIP);
   msg('SVEGLIA DEL CAMPO NYX: TUTTI I TIMER AVANTI DI 15 MIN - ORE ' + hhmm(meta.gameT), '#b48cff');

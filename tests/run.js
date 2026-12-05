@@ -432,8 +432,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     return { n: cityXeno(), end: state, ns: noSpawnT, by: noSpawnBy, low: lowT, w: wakes };
   });
   ok(
-    r.n === 5 && r.end !== 'end' && r.w === 0,
-    'Sveglia: con meno di 5 Xeno ne arrivano fino a 5 e niente vittoria facile',
+    r.n === 6 && r.end !== 'end' && r.w === 0,
+    'Sveglia: con meno di 5 Xeno ne arrivano 5 e niente vittoria facile',
     r,
   );
   ok(Math.abs(r.ns - 300) < 1e-9 && r.by === 'wake', 'Sveglia: dopo gli Xeno evocati 5 minuti senza rinforzi', r);
