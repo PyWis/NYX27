@@ -95,7 +95,7 @@ Il salvataggio e le impostazioni restano nel browser.
 | Schermo intero | B o doppio clic | — |
 
 Tutti i tasti si rimappano da **Opzioni → Rimappa i tasti** (due tasti per azione).
-Nelle opzioni ci sono anche volumi, "riduci lampeggi", effetto CRT, scosse della camera e vibrazione.
+Nelle opzioni ci sono anche volumi, "riduci lampeggi", effetto CRT, effetti grafici (alti/bassi), scosse della camera e vibrazione.
 
 ## Biker
 

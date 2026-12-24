@@ -15,7 +15,9 @@ let gLamps = [],
   gLots = [],
   gShops = [],
   gBlocks = [],
-  gEdges = [];
+  gEdges = [],
+  gVents = [],
+  gPuddles = [];
 const gIdx = (c, r) => r * CHN + c,
   gc = v => clamp(Math.floor(v / CH), 0, CHN - 1);
 function resetWorldCaches() {
@@ -28,6 +30,8 @@ function resetWorldCaches() {
   gShops = G();
   gBlocks = G();
   gEdges = G();
+  gVents = G();
+  gPuddles = G();
   const box = (grid, item, x0, y0, x1, y1) => {
     for (let r = gc(y0); r <= gc(y1); r++) for (let c = gc(x0); c <= gc(x1); c++) grid[gIdx(c, r)].push(item);
   };
@@ -60,6 +64,21 @@ function resetWorldCaches() {
     const A = nodes[e.a],
       B = nodes[e.b];
     box(gEdges, e, Math.min(A.x, B.x) - 24, Math.min(A.y, B.y) - 24, Math.max(A.x, B.x) + 24, Math.max(A.y, B.y) + 24);
+    // tombini fumanti e pozzanghere: posizioni fisse, ricavate dalla strada
+    const s1 = hash(e.a * 31 + e.b * 17),
+      s2 = hash(e.a * 13 + e.b * 47),
+      len = Math.max(Math.abs(A.x - B.x), Math.abs(A.y - B.y));
+    const at = (t, o) => (e.h ? [Math.min(A.x, B.x) + len * t, A.y + o] : [A.x + o, Math.min(A.y, B.y) + len * t]);
+    if (len > 90 && s1 < 0.4) {
+      const [x, y] = at(0.3 + s2 * 0.4, s2 < 0.5 ? -11 : 11);
+      gVents[gIdx(gc(x), gc(y))].push({ x: Math.round(x), y: Math.round(y), ph: s1 * 9 });
+    }
+    for (let k = 0; k < Math.min(5, len / 70); k++) {
+      const h1 = hash(e.a * 91 + e.b * 7 + k * 331),
+        h2 = hash(e.a * 5 + e.b * 73 + k * 97);
+      const [x, y] = at(h1, (h2 < 0.5 ? -1 : 1) * (8 + h1 * 9));
+      gPuddles[gIdx(gc(x), gc(y))].push({ x: Math.round(x), y: Math.round(y), k: (h2 * 997) % PUD_N | 0, v: !e.h });
+    }
   }
   for (const d of decals) if (d) d.life = 0;
 }
@@ -90,40 +109,77 @@ function chunkCv(c, r) {
   g.fillStyle = g.createPattern(asph, 'repeat');
   g.fillRect(0, 0, CH, CH);
   g.translate(-X0, -Y0);
+  // rattoppi e macchie d'olio (i blocchi, disegnati dopo, coprono quelli fuori strada)
+  const rd = mulberry(k * 7919 + 13);
+  for (let i = 0; i < 26; i++) {
+    const x = X0 + ((rd() * CH) | 0),
+      y = Y0 + ((rd() * CH) | 0);
+    if (rd() < 0.5) {
+      const w = 8 + ((rd() * 22) | 0),
+        h = 6 + ((rd() * 12) | 0);
+      g.fillStyle = 'rgba(18,15,26,.34)';
+      g.fillRect(x, y, w, h);
+      g.fillStyle = 'rgba(150,140,180,.10)';
+      g.fillRect(x, y, w, 1);
+    } else pc(g, x, y, 2 + ((rd() * 4) | 0), 'rgba(10,8,18,.32)');
+  }
   for (const e of gEdges[k]) {
     const A = nodes[e.a],
       B = nodes[e.b];
     if (e.h) {
       const xa = Math.min(A.x, B.x),
         xb = Math.max(A.x, B.x);
-      g.fillStyle = '#6e6230';
+      g.fillStyle = '#c9a740';
       for (let x = Math.ceil((xa + 40) / 16) * 16; x < xb - 40; x += 16) g.fillRect(x, A.y - 1, 8, 2);
       if (xb - xa > 90) {
-        g.fillStyle = '#4e4862';
+        g.fillStyle = '#a9a4bd';
         for (let y = A.y - 22; y < A.y + 22; y += 6) {
           g.fillRect(xa + 27, y, 8, 3);
           g.fillRect(xb - 35, y, 8, 3);
         }
+        // linee d'arresto
+        g.fillRect(xa + 38, A.y - 22, 2, 20);
+        g.fillRect(xb - 40, A.y + 2, 2, 20);
       }
     } else {
       const ya = Math.min(A.y, B.y),
         yb = Math.max(A.y, B.y);
-      g.fillStyle = '#6e6230';
+      g.fillStyle = '#c9a740';
       for (let y = Math.ceil((ya + 40) / 16) * 16; y < yb - 40; y += 16) g.fillRect(A.x - 1, y, 2, 8);
       if (yb - ya > 90) {
-        g.fillStyle = '#4e4862';
+        g.fillStyle = '#a9a4bd';
         for (let x = A.x - 22; x < A.x + 22; x += 6) {
           g.fillRect(x, ya + 27, 3, 8);
           g.fillRect(x, yb - 35, 3, 8);
         }
+        g.fillRect(A.x + 2, ya + 38, 20, 2);
+        g.fillRect(A.x - 22, yb - 40, 20, 2);
       }
     }
   }
-  for (const b of gBlocks[k]) g.drawImage(blockCanvas(b), b.x * CELL, b.y * CELL);
+  eachCell(gVents, X0 - 8, Y0 - 8, X0 + CH + 8, Y0 + CH + 8, v => {
+    pc(g, v.x, v.y, 5, '#17141f');
+    pc(g, v.x, v.y, 4, '#565066');
+    g.fillStyle = '#25212e';
+    for (let i = -3; i <= 3; i += 2) g.fillRect(v.x - 3, v.y + i, 7, 1);
+  });
+  for (const b of gBlocks[k]) {
+    // scolo scuro lungo il cordolo: stacca il marciapiede dalla strada
+    g.fillStyle = 'rgba(6,4,14,.30)';
+    for (let i = 1; i <= 3; i++) g.fillRect(b.x * CELL - i, b.y * CELL - i, b.w * CELL + 2 * i, b.h * CELL + 2 * i);
+    g.drawImage(blockCanvas(b), b.x * CELL, b.y * CELL);
+  }
   for (const l of gLamps[k]) {
+    // lampione: base, ombra e testa accesa
+    g.fillStyle = 'rgba(0,0,0,.4)';
+    g.fillRect(l.x, l.y + 1, 5, 4);
     g.fillStyle = '#14111c';
-    g.fillRect(l.x - 1, l.y - 1, 3, 3);
+    g.fillRect(l.x - 2, l.y - 2, 5, 5);
+    g.fillStyle = '#7d7890';
+    g.fillRect(l.x - 2, l.y - 2, 5, 1);
     g.fillStyle = l.c;
+    g.fillRect(l.x - 1, l.y - 1, 3, 3);
+    g.fillStyle = '#ffffff';
     g.fillRect(l.x, l.y, 1, 1);
   }
   chunkCache.set(k, cv2);
@@ -242,7 +298,9 @@ function drawRain(dt, ox, oy, dcx, dcy) {
     if (d.x < -4) d.x += VW + 8;
     else if (d.x > VW + 4) d.x -= VW + 8;
     ctx.fillStyle = d.z > 1.15 ? 'rgba(175,200,255,.40)' : 'rgba(150,180,255,.24)';
-    ctx.fillRect(d.x | 0, d.y | 0, 1, Math.round(3 * d.z));
+    const L = Math.round(3 * d.z);
+    ctx.fillRect(d.x | 0, d.y | 0, 1, L);
+    ctx.fillRect((d.x | 0) + 1, (d.y | 0) - L, 1, L);
   }
   splAcc += weather.int * dt * 70;
   while (splAcc >= 1) {
@@ -263,6 +321,75 @@ function drawRain(dt, ox, oy, dcx, dcy) {
     }
   }
   compact(splashes, s => s.t < 0.3);
+}
+
+// ---------- pozzanghere e vapore ----------
+const PUD_N = 6,
+  pudSpr = Array.from({ length: PUD_N }, (_, k) => {
+    const w = 22 + k * 5,
+      h = 9 + (k % 3) * 3,
+      c = mk(w, h),
+      g = c.getContext('2d'),
+      r = mulberry(k * 101 + 5),
+      p1 = r() * 6,
+      p2 = r() * 6;
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const u = (x + 0.5) / w - 0.5,
+          v = (y + 0.5) / h - 0.5,
+          a = Math.atan2(v, u);
+        const d = Math.hypot(u, v) * 2 + 0.13 * Math.sin(a * 3 + p1) + 0.09 * Math.sin(a * 5 + p2);
+        if (d > 0.84) continue;
+        // specchio scuro con il bordo in alto che riflette il cielo
+        g.fillStyle = d > 0.74 ? '#2b2c45' : (y + x * 0.25) % 6 < 1 ? '#3a4470' : v < 0 ? '#262d50' : '#1d2240';
+        g.fillRect(x, y, 1, 1);
+      }
+    return c;
+  }),
+  pudSprV = pudSpr.map(s => {
+    const c = mk(s.height, s.width),
+      g = c.getContext('2d');
+    g.translate(0, s.width);
+    g.rotate(-Math.PI / 2);
+    g.drawImage(s, 0, 0);
+    return c;
+  });
+function drawSteam(X0, Y0, X1, Y1) {
+  ctx.imageSmoothingEnabled = true;
+  eachCell(gVents, X0, Y0, X1, Y1, v => {
+    for (let j = 0; j < 6; j++) {
+      const p = (T * 0.22 + j / 6 + v.ph) % 1,
+        r = 5 + p * 15;
+      glow(v.x + Math.sin(T * 0.7 + v.ph + p * 4) * 5 * p + p * 9, v.y - p * 34, r, '#c4c4e4', 0.34 * (1 - p) * Math.min(1, p * 5));
+    }
+  });
+  ctx.imageSmoothingEnabled = false;
+}
+
+// ---------- bloom: le zone piu' luminose del fotogramma sbavano attorno ----------
+const blA = mk(VW / 4, VH / 4),
+  blB = mk(VW / 8, VH / 8),
+  bla = blA.getContext('2d'),
+  blb = blB.getContext('2d');
+function drawBloom() {
+  bla.globalCompositeOperation = 'copy';
+  bla.imageSmoothingEnabled = blb.imageSmoothingEnabled = true;
+  bla.drawImage(cv, 0, 0, blA.width, blA.height);
+  // x^4: spegne i toni medi e lascia solo le luci (i colori delle moto restano fedeli)
+  bla.globalCompositeOperation = 'multiply';
+  bla.drawImage(blA, 0, 0);
+  bla.drawImage(blA, 0, 0);
+  blb.globalCompositeOperation = 'copy';
+  blb.drawImage(blA, 0, 0, blB.width, blB.height);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.imageSmoothingEnabled = true;
+  ctx.globalAlpha = 0.25;
+  ctx.drawImage(blA, 0, 0, VW, VH);
+  ctx.globalAlpha = 0.55;
+  ctx.drawImage(blB, 0, 0, VW, VH);
+  ctx.restore();
 }
 
 // ---------- sprite ruotate pre-calcolate + ombre ----------
@@ -416,12 +543,12 @@ const LS = 0.5,
   lctx = lightCv.getContext('2d');
 // luce ambiente lungo la notte: crepuscolo -> notte fonda -> crepuscolo dell'alba (mai giorno)
 const AMB_K = [
-  [0, [205, 160, 178]],
-  [1.5, [150, 128, 182]],
-  [3.5, [116, 116, 170]],
-  [9.5, [110, 112, 168]],
-  [11, [138, 120, 172]],
-  [12.4, [172, 138, 178]],
+  [0, [200, 146, 160]],
+  [1.5, [140, 112, 172]],
+  [3.5, [92, 94, 152]],
+  [9.5, [84, 90, 150]],
+  [11, [120, 104, 160]],
+  [12.4, [172, 132, 166]],
 ];
 function ambientRGB() {
   const h = state === 'title' ? 4 : nightE() / 3600;
@@ -432,6 +559,9 @@ function ambientRGB() {
     }
   return AMB_K[AMB_K.length - 1][1];
 }
+const HEAD_C = '#fff0c4',
+  XENO_C = '#dcffa0',
+  beams = []; // fari del fotogramma: x, y, angolo, colore
 let LOX = 0,
   LOY = 0;
 function lglow(x, y, r, col, a) {
@@ -439,18 +569,19 @@ function lglow(x, y, r, col, a) {
   lctx.globalAlpha = Math.min(1, a);
   lctx.drawImage(glowSpr(col), (x - r - LOX) * LS, (y - r - LOY) * LS, r * 2 * LS, r * 2 * LS);
 }
-function lcone(o, a) {
+function lcone(o, a, col) {
   lctx.save();
   lctx.translate((o.x - LOX) * LS, (o.y - LOY) * LS);
   lctx.rotate(o.a);
   lctx.scale(LS, LS);
   lctx.globalAlpha = a;
-  lctx.drawImage(cone, 6, -24);
+  lctx.drawImage(coneSpr(col), 12, -CONE_H / 2);
   lctx.restore();
 }
 function drawLights(ox, oy, X0, Y0, X1, Y1, playing) {
   LOX = ox;
   LOY = oy;
+  beams.length = 0;
   const am = ambientRGB(),
     wk = 1 - 0.12 * weather.int;
   lctx.globalCompositeOperation = 'source-over';
@@ -458,10 +589,10 @@ function drawLights(ox, oy, X0, Y0, X1, Y1, playing) {
   lctx.fillStyle = 'rgb(' + ((am[0] * wk) | 0) + ',' + ((am[1] * wk) | 0) + ',' + ((am[2] * wk) | 0) + ')';
   lctx.fillRect(0, 0, lightCv.width, lightCv.height);
   lctx.globalCompositeOperation = 'lighter';
-  eachCell(gLamps, X0, Y0, X1, Y1, l => lglow(l.x, l.y, 60, l.c, 0.8));
+  eachCell(gLamps, X0, Y0, X1, Y1, l => lglow(l.x, l.y, 88, l.c, 0.9));
   eachCell(gNeons, X0, Y0, X1, Y1, n => {
     const q = neonPos(n);
-    lglow(q.x + n.w / 2, q.y + n.h / 2, Math.max(n.w, n.h) * 0.9 + 18, n.c, neonA(n) * 1.6);
+    lglow(q.x + n.w / 2, q.y + n.h / 2, Math.max(n.w, n.h) * 0.95 + 26, n.c, neonA(n) * 1.9);
   });
   eachCell(gShops, X0, Y0, X1, Y1, s => lglow(s.x, s.y, SHOP_T[s.type].sp ? 64 : 42, SHOP_T[s.type].c, 0.55));
   lglow(garage.cx, garage.cy, 150, '#ff3df2', 0.4);
@@ -487,17 +618,18 @@ function drawLights(ox, oy, X0, Y0, X1, Y1, playing) {
       }
       lglow(m.x, m.y, 150, '#ffe9d0', 0.3);
     }
-  const car = o => {
+  const car = (o, col = HEAD_C) => {
     if (!vis(o.x, o.y)) return;
-    lcone(o, 0.75);
-    lglow(o.x, o.y, 18, '#fff2d8', 0.25);
+    lcone(o, 0.95, col);
+    lglow(o.x, o.y, 24, '#fff2d8', 0.35);
+    beams.push(o.x, o.y, o.a, col);
   };
   for (const b of team)
     if (b.status === 'returning' || b.status === 'robbing' || (b.status === 'active' && playing && !b.onFoot)) car(b);
   for (const e of enemies)
     if (!e.onFoot) {
-      car(e);
-      lglow(e.x, e.y, 16, ACID, 0.35);
+      car(e, XENO_C);
+      lglow(e.x, e.y, 22, ACID, 0.3);
     }
   for (const c of police) {
     if (!vis(c.x, c.y)) continue;
@@ -588,6 +720,13 @@ function drawWorld(cx, cy, dt) {
   drawDecals(X0, Y0, X1, Y1);
   // asfalto bagnato: riflessi allungati delle luci
   if (weather.wet > 0.05) {
+    if (SET.gfx) {
+      ctx.globalAlpha = 0.7 * Math.min(1, weather.wet);
+      eachCell(gPuddles, X0, Y0, X1, Y1, q => {
+        const s = (q.v ? pudSprV : pudSpr)[q.k];
+        ctx.drawImage(s, q.x - (s.width >> 1), q.y - (s.height >> 1));
+      });
+    }
     ctx.globalCompositeOperation = 'lighter';
     ctx.imageSmoothingEnabled = true;
     const wa = weather.wet;
@@ -595,9 +734,9 @@ function drawWorld(cx, cy, dt) {
       ctx.globalAlpha = a * wa;
       ctx.drawImage(glowSpr(c), x - r * 0.35, y + 2, r * 0.7, r * 1.7);
     };
-    eachCell(gLamps, X0, Y0, X1, Y1, l => refl(l.x, l.y, 40, l.c, 0.22));
+    eachCell(gLamps, X0, Y0, X1, Y1, l => refl(l.x, l.y, 54, l.c, 0.34));
     eachCell(gNeons, X0, Y0, X1, Y1, n =>
-      refl(n.x + n.w / 2, n.y + n.h / 2, Math.max(n.w, n.h) * 0.8 + 10, n.c, neonA(n) * 0.6),
+      refl(n.x + n.w / 2, n.y + n.h / 2, Math.max(n.w, n.h) * 0.8 + 10, n.c, neonA(n) * 0.95),
     );
     eachCell(gShops, X0, Y0, X1, Y1, s => refl(s.x, s.y, 30, SHOP_T[s.type].c, 0.15));
     ctx.globalAlpha = 1;
@@ -762,6 +901,7 @@ function drawWorld(cx, cy, dt) {
       ctx.fillRect(Math.round(q.x) - 1, Math.round(q.y) - 14, 3, 3);
     }
   }
+  if (SET.gfx) drawSteam(X0, Y0, X1, Y1);
   // edifici sopra le strade, poi i neon sulle pareti
   drawBuildings(cx, cy, X0, Y0, X1, Y1);
   eachCell(gNeons, X0, Y0, X1, Y1, n => {
@@ -770,6 +910,11 @@ function drawWorld(cx, cy, dt) {
     ctx.fillStyle = n.c;
     ctx.globalAlpha = Math.min(1, 0.55 + neonA(n) * 1.4);
     ctx.fillRect(q.x, q.y, n.w, n.h);
+    // anima bianca del tubo
+    ctx.globalAlpha *= 0.6;
+    ctx.fillStyle = '#ffffff';
+    if (n.h <= n.w) ctx.fillRect(q.x + 1, q.y, n.w - 2, 1);
+    else ctx.fillRect(q.x, q.y + 1, 1, n.h - 2);
   });
   ctx.globalAlpha = 1;
   for (const f of fx) {
@@ -830,6 +975,26 @@ function drawWorld(cx, cy, dt) {
   ctx.translate(-ox, -oy);
   ctx.globalCompositeOperation = 'lighter';
   ctx.imageSmoothingEnabled = true;
+  // fasci dei fari nell'aria e luci di coda
+  for (let i = 0; i < beams.length; i += 4) {
+    const x = beams[i],
+      y = beams[i + 1],
+      a = beams[i + 2],
+      c = Math.cos(a),
+      s = Math.sin(a);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(a);
+    ctx.globalAlpha = 0.11 + 0.06 * weather.int;
+    ctx.drawImage(coneSpr(beams[i + 3]), 13, -CONE_H / 2);
+    ctx.restore();
+    glow(x + c * 14, y + s * 14, 6, beams[i + 3], 0.5);
+    glow(x - c * 13, y - s * 13, 7, '#ff2b4a', 0.5);
+  }
+  eachCell(gLamps, X0, Y0, X1, Y1, l => {
+    glow(l.x, l.y, 34, l.c, 0.16 + 0.08 * weather.int);
+    glow(l.x, l.y, 7, l.c, 0.7);
+  });
   eachCell(gNeons, X0, Y0, X1, Y1, n => {
     const q = neonPos(n);
     glow(q.x + n.w / 2, q.y + n.h / 2, Math.max(n.w, n.h) * 0.8 + 12, n.c, neonA(n) * 0.6);
@@ -854,7 +1019,7 @@ function drawWorld(cx, cy, dt) {
   for (const f of fx) {
     if (f.k === 'flash') glow(f.x, f.y, f.r * (1 - (f.t / f.dur) * 0.5), f.c, (1 - f.t / f.dur) * 0.6);
   }
-  for (const e of enemies) if (!e.onFoot) glow(e.x, e.y, 12, ACID, 0.12);
+  for (const e of enemies) if (!e.onFoot) glow(e.x, e.y, 14, ACID, 0.06);
   if (playing) {
     const p = team[active],
       pb = body(p);
@@ -864,6 +1029,7 @@ function drawWorld(cx, cy, dt) {
   }
   ctx.globalCompositeOperation = 'source-over';
   ctx.imageSmoothingEnabled = false;
+  if (SET.gfx) drawBloom();
   // sopra la luce: barre vita, insegne, etichette, numeri
   for (const e of enemies) {
     const b = body(e);
