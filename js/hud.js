@@ -180,12 +180,12 @@ function drawTopBar() {
   const E = nightE();
   panel(206, 4, 334, 36);
   txt(hhmm(E), 212, 8, E >= NIGHT ? '#ffb03c' : '#ffffff', 2);
-  bar(212, 26, 58, 3, E / NIGHT, E >= NIGHT ? '#ffb03c' : '#7a6fff'); // avanzamento della notte verso le 06:00
+  bar(212, 24, 58, 3, E / NIGHT, E >= NIGHT ? '#ffb03c' : '#7a6fff'); // avanzamento della notte verso le 06:00
   if (meta.mode === 'fast') txt('X4', 538, 8, '#9fd4ff', 1, 'right'); // modalita' veloce: orologio x4
   if (xhp() > 1) txt('X2', 538, 30, '#ff4d6d', 1, 'right'); // rivincita: Xeno con vita x2
   if (weather.int > 0.3) {
-    icon('rain', 212, 31, '#9fb4ff');
-    txt('PIOGGIA', 221, 32, '#9fb4ff');
+    icon('rain', 212, 30, '#9fb4ff');
+    txt('PIOGGIA', 221, 30, '#9fb4ff');
   }
   const xn = cityXeno(),
     xs = enemies.length - xn,
@@ -330,7 +330,7 @@ function drawHUD() {
       txt('CARICA', 38, 68, '#ff8a1f');
       bar(78, 69, 88, 4, p.lchg / p.wpn.chg, '#ff8a1f');
     } else {
-      sp = 'TIENI ' + K('attack') + ': SI FERMA E CARICA 1S';
+      sp = 'TIENI ' + K('attack') + ': CARICA 1S';
       sc = '#ff8a1f';
     }
   } else if (R0.laserShield && !p.onFoot && !p.inCar) {
@@ -876,8 +876,8 @@ function drawTitle(dt) {
       r._spr = bikeSprite(r.color, r.rim, true, false, '#1e1a28', r.color === '#16121f' ? '#2a2440' : r.color, r.visor);
     ctx.save();
     ctx.translate(x + 17, y + 43);
-    ctx.scale(1.5, 1.5);
-    ctx.drawImage(r._spr, -10, -6);
+    ctx.scale(1.25, 1.25);
+    ctx.drawImage(r._spr, -BIKE_W / 2, -BIKE_H / 2);
     ctx.restore();
     txt(r.name, x + 33, y + 5, r.ui, 2);
     txt(r.sex, x + cw - 3, y + 5, '#7a6f99', 1, 'right');
@@ -1165,6 +1165,13 @@ const OPT_ITEMS = [
     adj: () => {
       SET.crt = !SET.crt;
       applyCRT();
+    },
+  },
+  {
+    n: 'EFFETTI GRAFICI',
+    v: () => (SET.gfx ? 'ALTI' : 'BASSI'), // bassi: niente bloom, vapore e pozzanghere
+    adj: () => {
+      SET.gfx = !SET.gfx;
     },
   },
   {

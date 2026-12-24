@@ -157,32 +157,30 @@ function drawShopFront(g, s, b) {
   }
 }
 // ---------- art: textures & sprites ----------
-const asph = mk(64, 64);
+// l'asfalto e' abbastanza chiaro da "ricevere" la luce: il buio lo mette la lightmap
+const asph = mk(128, 128);
 {
-  const g = asph.getContext('2d');
-  g.fillStyle = '#16121e';
-  g.fillRect(0, 0, 64, 64);
-  for (let i = 0; i < 520; i++) {
-    g.fillStyle = ['#1c1726', '#110e18', '#1a1522', '#201a2c'][i % 4];
-    g.fillRect((Math.random() * 64) | 0, (Math.random() * 64) | 0, 1, 1);
+  const g = asph.getContext('2d'),
+    r = mulberry(199);
+  g.fillStyle = '#302c3b';
+  g.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 3600; i++) {
+    g.fillStyle = ['#36313f', '#2a2634', '#342f40', '#3b3647', '#272330'][i % 5];
+    g.fillRect((r() * 128) | 0, (r() * 128) | 0, 1, 1);
   }
-  g.fillStyle = '#0e0b14';
-  let x = 10,
-    y = 5;
-  for (let i = 0; i < 40; i++) {
-    g.fillRect(x & 63, y & 63, 1, 1);
-    x += Math.random() < 0.5 ? 1 : 0;
-    y += 1;
-  }
-  x = 40;
-  y = 30;
-  for (let i = 0; i < 24; i++) {
-    g.fillRect(x & 63, y & 63, 1, 1);
-    x += 1;
-    y += Math.random() < 0.4 ? 1 : 0;
+  // crepe
+  g.fillStyle = '#211d29';
+  for (let k = 0; k < 4; k++) {
+    let x = (r() * 128) | 0,
+      y = (r() * 128) | 0;
+    const v = r() < 0.5;
+    for (let i = 0; i < 22 + r() * 26; i++) {
+      g.fillRect(x & 127, y & 127, 1, 1);
+      if (v || r() < 0.4) y++;
+      if (!v || r() < 0.4) x++;
+    }
   }
 }
-const asphPat = ctx.createPattern(asph, 'repeat');
 const glowCache = new Map();
 function glowSpr(col) {
   let c = glowCache.get(col);
@@ -205,66 +203,108 @@ function glow(x, y, r, col, a) {
   ctx.drawImage(glowSpr(col), x - r, y - r, r * 2, r * 2);
   ctx.globalAlpha = 1;
 }
-const cone = mk(96, 48);
-{
-  const g = cone.getContext('2d');
-  const gr = g.createRadialGradient(0, 24, 0, 0, 24, 96);
-  gr.addColorStop(0, 'rgba(255,245,200,.9)');
-  gr.addColorStop(1, 'rgba(255,245,200,0)');
-  g.fillStyle = gr;
-  g.beginPath();
-  g.moveTo(0, 22);
-  g.lineTo(96, 0);
-  g.lineTo(96, 48);
-  g.lineTo(0, 26);
-  g.closePath();
-  g.fill();
+// fascio dei fari: sfuma sia in lunghezza sia verso i bordi (una sprite per colore)
+const CONE_L = 150,
+  CONE_H = 96,
+  coneCache = new Map();
+function coneSpr(col) {
+  let c = coneCache.get(col);
+  if (c) return c;
+  c = mk(CONE_L, CONE_H);
+  const g = c.getContext('2d'),
+    id = g.createImageData(CONE_L, CONE_H),
+    [cr, cg, cb] = hx(col);
+  for (let y = 0; y < CONE_H; y++)
+    for (let x = 0; x < CONE_L; x++) {
+      const dx = x + 6,
+        dy = y + 0.5 - CONE_H / 2,
+        d = Math.hypot(dx, dy) / (CONE_L + 6),
+        e = 1 - Math.abs(Math.atan2(dy, dx)) / 0.36;
+      if (d >= 1 || e <= 0) continue;
+      const o = (y * CONE_L + x) * 4;
+      id.data[o] = cr;
+      id.data[o + 1] = cg;
+      id.data[o + 2] = cb;
+      id.data[o + 3] = 255 * Math.pow(1 - d, 1.3) * Math.min(1, e * 1.8);
+    }
+  g.putImageData(id, 0, 0);
+  coneCache.set(col, c);
+  return c;
 }
+// moto vista dall'alto, muso verso destra (24x12)
+const BIKE_W = 24,
+  BIKE_H = 12;
 function bikeSprite(col, rim, rider, enemy, jacket, helm, visor) {
-  const c = mk(20, 12),
+  const c = mk(BIKE_W, BIKE_H),
     g = c.getContext('2d');
   const P = (x, y, w, h, cl) => {
     g.fillStyle = cl;
     g.fillRect(x, y, w, h);
   };
-  P(0, 5, 4, 2, '#07070a');
-  P(15, 5, 5, 2, '#07070a');
-  P(1, 4, 2, 1, '#2a2a30');
-  P(16, 4, 3, 1, '#2a2a30');
-  P(14, 3, 2, 6, '#5a5f6c');
   const dk = shade(col, -0.45),
-    lt = shade(col, 0.35);
-  P(3, 3, 12, 6, col);
-  P(3, 3, 12, 1, lt);
-  P(3, 8, 12, 1, dk);
-  P(15, 4, 2, 4, col);
-  P(16, 4, 1, 1, lt);
+    lt = shade(col, 0.4),
+    ol = shade(col, -0.78);
+  // ruote, con il cerchio che riflette
+  P(0, 4, 6, 4, '#08080c');
+  P(18, 4, 6, 4, '#08080c');
+  P(1, 5, 4, 1, '#4a4a56');
+  P(20, 5, 3, 1, '#4a4a56');
+  // forcella, scarichi e telaio
+  P(17, 3, 4, 1, '#8a8f9c');
+  P(17, 8, 4, 1, '#5a5f6c');
+  P(2, 2, 6, 1, '#9aa0ae');
+  P(2, 9, 6, 1, '#6a6f7c');
+  // carena: codone stretto, serbatoio largo, cupolino appuntito
+  P(3, 3, 5, 6, ol);
+  P(7, 2, 11, 8, ol);
+  P(18, 3, 2, 6, ol);
+  P(4, 4, 4, 4, col);
+  P(8, 3, 9, 6, col);
+  P(17, 4, 3, 4, col);
+  P(4, 4, 4, 1, lt);
+  P(8, 3, 9, 1, lt);
+  P(17, 4, 2, 1, lt);
+  P(4, 7, 4, 1, dk);
+  P(8, 8, 9, 1, dk);
+  P(17, 7, 2, 1, dk);
   if (rim) {
-    P(3, 2, 12, 1, rim);
-    P(3, 9, 12, 1, rim);
-    P(17, 4, 1, 4, rim);
+    P(8, 2, 9, 1, rim);
+    P(8, 9, 9, 1, rim);
+    P(18, 3, 1, 1, rim);
+    P(18, 8, 1, 1, rim);
   }
   if (enemy) {
-    P(5, 3, 2, 6, '#1b2a10');
-    P(10, 3, 1, 6, '#1b2a10');
-    P(12, 4, 2, 4, rim || '#a66bff');
+    P(5, 4, 1, 4, '#1b2a10');
+    P(7, 3, 1, 6, '#1b2a10');
+    P(14, 3, 1, 6, '#1b2a10');
+    P(15, 4, 2, 4, rim || '#a66bff');
   } else {
-    P(11, 4, 2, 4, '#3cf2ff');
-    P(11, 5, 2, 2, '#bffcff');
+    P(15, 4, 2, 4, '#1b6d86');
+    P(16, 4, 1, 4, '#3cf2ff');
+    P(16, 5, 1, 1, '#e6ffff');
   }
-  P(17, 5, 1, 2, '#fffbd0');
-  P(0, 5, 1, 2, '#ff2b4a');
-  P(5, 4, 5, 4, '#16131c');
+  P(20, 5, 2, 2, '#fffbd0');
+  P(3, 5, 1, 2, '#ff2b4a');
+  P(6, 4, 6, 4, '#16131c');
+  P(6, 4, 6, 1, '#2c2738');
+  // manubrio
+  P(14, 1, 1, 10, '#8a8f9c');
   if (rider) {
-    P(13, 1, 1, 10, '#8a8f9c');
-    P(5, 2, 4, 8, jacket);
-    P(9, 2, 4, 2, jacket);
-    P(9, 8, 4, 2, jacket);
-    P(12, 2, 1, 1, '#0c0c0c');
-    P(12, 9, 1, 1, '#0c0c0c');
-    P(6, 4, 4, 4, helm);
-    P(6, 4, 4, 1, shade(helm, 0.3));
-    P(9, 4, 1, 4, visor);
+    const jl = shade(jacket, 0.22);
+    P(6, 2, 4, 8, jacket);
+    P(6, 2, 4, 1, jl);
+    P(10, 2, 4, 2, jacket);
+    P(10, 2, 4, 1, jl);
+    P(10, 8, 4, 2, jacket);
+    P(13, 1, 2, 2, '#0c0c0c');
+    P(13, 9, 2, 2, '#0c0c0c');
+    P(7, 4, 5, 4, helm);
+    P(8, 3, 3, 6, helm);
+    P(8, 3, 3, 1, shade(helm, 0.45));
+    P(7, 4, 2, 1, shade(helm, 0.3));
+    P(8, 8, 3, 1, shade(helm, -0.35));
+    P(11, 4, 1, 4, visor);
+    P(11, 4, 1, 1, '#ffffff');
   }
   return c;
 }
@@ -383,15 +423,31 @@ function renderBlock(b) {
     g.fillStyle = cl;
     g.fillRect(x, y, w, h);
   };
-  P(0, 0, W, H, '#2a2438');
-  g.fillStyle = '#231e30';
+  P(0, 0, W, H, '#474058');
+  g.fillStyle = '#3a344a';
   for (let x = 0; x < W; x += 8) g.fillRect(x, 0, 1, H);
   for (let y = 0; y < H; y += 8) g.fillRect(0, y, W, 1);
-  for (let i = 0; i < (W * H) / 40; i++) P((r() * W) | 0, (r() * H) | 0, 1, 1, r() < 0.5 ? '#352d48' : '#1d1829');
-  P(0, 0, W, 1, '#51476a');
-  P(0, H - 1, W, 1, '#51476a');
-  P(0, 0, 1, H, '#51476a');
-  P(W - 1, 0, 1, H, '#51476a');
+  for (let i = 0; i < (W * H) / 40; i++) P((r() * W) | 0, (r() * H) | 0, 1, 1, r() < 0.5 ? '#524a66' : '#3a344a');
+  // cordolo: bordo chiaro e scanalatura
+  P(1, 1, W - 2, 1, '#2f2a3d');
+  P(1, H - 2, W - 2, 1, '#2f2a3d');
+  P(1, 1, 1, H - 2, '#2f2a3d');
+  P(W - 2, 1, 1, H - 2, '#2f2a3d');
+  P(0, 0, W, 1, '#8b80a6');
+  P(0, H - 1, W, 1, '#6f6588');
+  P(0, 0, 1, H, '#8b80a6');
+  P(W - 1, 0, 1, H, '#6f6588');
+  // grate della metropolitana e idranti sul marciapiede
+  for (let x = 40 + ((r() * 60) | 0); x < W - 50; x += 90 + ((r() * 120) | 0)) {
+    const y = r() < 0.5 ? 4 : H - 10;
+    P(x, y, 20, 6, '#1c1926');
+    for (let i = 1; i < 20; i += 2) P(x + i, y + 1, 1, 4, '#5a5270');
+    if (r() < 0.6) {
+      P(x + 30, y + 3, 4, 3, '#1d1926');
+      P(x + 29, y + 1, 4, 3, '#c23a3a');
+      P(x + 30, y, 2, 1, '#ff7a6a');
+    }
+  }
   for (let i = 0; i < (W * H) / 500; i++) {
     const x = (r() * W) | 0,
       y = (r() * H) | 0;
@@ -449,11 +505,24 @@ function drawLot(g, L, b) {
   P(rx, ry, 1, rh, shade(roof, 0.22));
   P(rx, ry + rh - 1, rw, 1, shade(roof, -0.25));
   P(rx + rw - 1, ry, 1, rh, shade(roof, -0.25));
+  // luce radente: il tetto degrada da in alto a sinistra a in basso a destra
+  const lg = g.createLinearGradient(rx, ry, rx + rw, ry + rh);
+  lg.addColorStop(0, 'rgba(190,175,255,.16)');
+  lg.addColorStop(0.5, 'rgba(0,0,0,0)');
+  lg.addColorStop(1, 'rgba(0,0,12,.28)');
+  g.fillStyle = lg;
+  g.fillRect(rx, ry, rw, rh);
+  // parapetto: cordolo chiaro con la sua ombra verso l'interno
+  const pl = shade(roof, 0.38);
+  P(rx, ry, rw, 2, pl);
+  P(rx, ry, 2, rh, pl);
+  P(rx, ry + rh - 2, rw, 2, shade(roof, 0.16));
+  P(rx + rw - 2, ry, 2, rh, shade(roof, 0.16));
+  P(rx + 2, ry + 2, rw - 4, 2, 'rgba(0,0,0,.34)');
+  P(rx + 2, ry + 4, 2, rh - 6, 'rgba(0,0,0,.34)');
   const pp = shade(roof, -0.15);
-  P(rx + 2, ry + 2, rw - 4, 1, pp);
-  P(rx + 2, ry + rh - 3, rw - 4, 1, pp);
-  P(rx + 2, ry + 2, 1, rh - 4, pp);
-  P(rx + rw - 3, ry + 2, 1, rh - 4, pp);
+  // giunti della guaina
+  for (let y = ry + 14; y < ry + rh - 6; y += 12) P(rx + 4, y, rw - 8, 1, pp);
   for (let i = 0; i < (rw * rh) / 30; i++)
     P(
       (rx + 3 + r() * (rw - 6)) | 0,
@@ -501,10 +570,33 @@ function drawLot(g, L, b) {
         if (r() < 0.12) P(px + 1, py + 1, 1, 1, '#a9c8ff');
       }
   }
+  // lucernario acceso
+  if (aw > 30 && ah > 34 && r() < 0.35) {
+    const x = ax + ((r() * (aw - 16)) | 0),
+      y = ay + ah - 12,
+      c = pickR(r, ['#ffd27a', '#7af0ff', '#ffb0e4']);
+    P(x + 1, y + 2, 15, 9, 'rgba(0,0,0,.4)');
+    P(x, y, 15, 9, '#14111c');
+    for (let i = 0; i < 3; i++) {
+      P(x + 1 + i * 5, y + 1, 3, 7, shade(c, -0.25));
+      P(x + 1 + i * 5, y + 1, 3, 2, c);
+    }
+  }
+  // condotto dell'aria
+  if (aw > 40 && r() < 0.4) {
+    const w = 14 + ((r() * (aw * 0.4)) | 0),
+      x = ax + ((r() * (aw - w)) | 0),
+      y = ay + ((ah * 0.62) | 0);
+    P(x + 1, y + 3, w, 3, 'rgba(0,0,0,.4)');
+    P(x, y, w, 4, '#6b6b7e');
+    P(x, y, w, 1, '#a3a3b8');
+    for (let i = 5; i < w; i += 6) P(x + i, y, 1, 4, '#4a4a58');
+  }
   const nac = Math.floor(r() * 4);
   for (let i = 0; i < nac; i++) {
     const x = ax + ((r() * (aw - 6)) | 0),
       y = ay + ah / 2 + ((r() * (ah / 2 - 5)) | 0);
+    P(x + 2, y + 2, 7, 6, 'rgba(0,0,0,.4)');
     P(x, y, 6, 5, '#5d5d6e');
     P(x, y, 6, 1, '#7c7c90');
     P(x + 2, y + 2, 2, 2, '#25252e');
@@ -519,12 +611,18 @@ function drawLot(g, L, b) {
     for (let i = 0; i < (w * h) / 3; i++)
       P(x + ((r() * w) | 0), y + ((r() * h) | 0), 1, 1, pickR(r, ['#3f8a4a', '#5fb35a', '#2f6b3a', '#ff7ad9']));
   }
-  if (r() < 0.16) {
-    const x = ax + 4 + ((r() * (aw - 8)) | 0),
-      y = ay + 4 + ((r() * (ah - 8)) | 0);
-    pc(g, x, y, 4, '#3b2a20');
-    pc(g, x, y, 3, '#6b4a32');
-    P(x - 1, y - 1, 1, 1, '#8a6a4a');
+  // serbatoio dell'acqua newyorkese, con il tetto conico
+  if (aw > 22 && ah > 22 && r() < 0.4) {
+    const x = ax + 8 + ((r() * (aw - 18)) | 0),
+      y = ay + 8 + ((r() * (ah - 18)) | 0);
+    pc(g, x + 3, y + 4, 7, 'rgba(0,0,0,.4)');
+    pc(g, x, y, 7, '#2a1c14');
+    pc(g, x, y, 6, '#7a5236');
+    pc(g, x - 1, y - 1, 4, '#94673f');
+    pc(g, x - 1, y - 1, 2, '#b58553');
+    P(x, y - 6, 1, 12, '#5c3d28');
+    P(x - 6, y, 13, 1, '#5c3d28');
+    P(x, y, 1, 1, '#e0b67a');
   }
   if (r() < 0.3) {
     const x = ax + ((r() * aw) | 0),
@@ -537,21 +635,38 @@ function drawLot(g, L, b) {
       if (r() < 0.5) P(rx + (r() < 0.5 ? 0 : 1), ry + i, 1, 1, pickR(r, ['#2f6b3a', '#3d8a45']));
   }
 }
+function drawTree(g, r, x, y, rad) {
+  pc(g, x + 3, y + 4, rad, 'rgba(0,0,0,.38)');
+  // contorno frastagliato: ciuffi attorno al tronco
+  for (let k = 0; k < 7; k++) {
+    const a = (k / 7) * 6.283 + r();
+    pc(g, Math.round(x + Math.cos(a) * rad * 0.6), Math.round(y + Math.sin(a) * rad * 0.6), (rad * 0.55) | 0, '#17432a');
+  }
+  pc(g, x, y, rad - 1, '#1f5735');
+  pc(g, x - 1, y - 1, Math.max(1, rad - 3), '#2f7a48');
+  pc(g, x - 2, y - 2, Math.max(1, rad - 5), '#48a062');
+  for (let k = 0; k < rad * 3; k++) {
+    const a = r() * 6.283,
+      d = Math.sqrt(r()) * (rad - 1);
+    g.fillStyle = r() < 0.55 ? '#5cbb74' : '#17432a';
+    g.fillRect(Math.round(x + Math.cos(a) * d), Math.round(y + Math.sin(a) * d), 1, 1);
+  }
+}
 function drawPark(g, r, ix, iy, iw, ih) {
   const P = (x, y, w, h, cl) => {
     g.fillStyle = cl;
     g.fillRect(x, y, w, h);
   };
-  P(ix, iy, iw, ih, '#1c3a26');
+  P(ix, iy, iw, ih, '#2a5838');
   for (let i = 0; i < (iw * ih) / 6; i++)
-    P(ix + ((r() * iw) | 0), iy + ((r() * ih) | 0), 1, 1, pickR(r, ['#234a2f', '#163020', '#2a5636']));
+    P(ix + ((r() * iw) | 0), iy + ((r() * ih) | 0), 1, 1, pickR(r, ['#33683f', '#234a2f', '#3a7549']));
   for (let i = 0; i < (iw * ih) / 250; i++)
     P(ix + ((r() * iw) | 0), iy + ((r() * ih) | 0), 1, 1, pickR(r, ['#ff7ad9', '#ffe03c', '#ffffff']));
   const cx = (ix + iw / 2) | 0,
     cy = (iy + ih / 2) | 0;
-  P(ix, cy - 3, iw, 6, '#3a3226');
-  P(cx - 3, iy, 6, ih, '#3a3226');
-  for (let x = ix; x < ix + iw; x += 3) P(x, cy - 3, 1, 1, '#4a4030');
+  P(ix, cy - 3, iw, 6, '#5a5550');
+  P(cx - 3, iy, 6, ih, '#5a5550');
+  for (let x = ix; x < ix + iw; x += 3) P(x, cy - 3, 1, 1, '#78716a');
   pc(g, cx, cy, 8, '#2c2836');
   pc(g, cx, cy, 6, '#1d4f7a');
   pc(g, cx, cy, 2, '#7fd0ff');
@@ -561,11 +676,7 @@ function drawPark(g, r, ix, iy, iw, ih) {
     const tx = ix + rad + 2 + ((r() * (iw - 2 * rad - 4)) | 0),
       ty = iy + rad + 2 + ((r() * (ih - 2 * rad - 4)) | 0);
     if (Math.abs(tx - cx) < rad + 5 || Math.abs(ty - cy) < rad + 5) continue;
-    pc(g, tx + 2, ty + 2, rad, 'rgba(0,0,0,.35)');
-    pc(g, tx, ty, rad, '#163a22');
-    pc(g, tx - 1, ty - 1, rad - 2, '#22553a');
-    for (let k = 0; k < rad * 2; k++)
-      P(tx - rad + ((r() * rad * 2) | 0), ty - rad + ((r() * rad * 2) | 0), 1, 1, '#3c8a52');
+    drawTree(g, r, tx, ty, rad);
   }
   P(cx + 10, cy - 8, 8, 3, '#5a3d22');
   P(cx - 18, cy + 5, 8, 3, '#5a3d22');
@@ -581,14 +692,14 @@ function drawCentralPark(g, r, ix, iy, iw, ih, b) {
       cy = b.y + Math.floor(y / CELL);
     return kind[cy * MW + cx] === 8;
   };
-  P(ix, iy, iw, ih, '#1c3a26');
+  P(ix, iy, iw, ih, '#2a5838');
   for (let i = 0; i < (iw * ih) / 5; i++)
-    P(ix + ((r() * iw) | 0), iy + ((r() * ih) | 0), 1, 1, pickR(r, ['#234a2f', '#163020', '#2a5636', '#1f4229']));
+    P(ix + ((r() * iw) | 0), iy + ((r() * ih) | 0), 1, 1, pickR(r, ['#33683f', '#234a2f', '#3a7549', '#1f4229']));
   for (let i = 0; i < (iw * ih) / 220; i++)
     P(ix + ((r() * iw) | 0), iy + ((r() * ih) | 0), 1, 1, pickR(r, ['#ff7ad9', '#ffe03c', '#ffffff', '#9fd4ff']));
   // sentieri: anello perimetrale e due viali che si incrociano
-  const path = '#3a3226',
-    pe = '#4a4030';
+  const path = '#5a5550',
+    pe = '#78716a';
   P(ix + 8, iy + 8, iw - 16, 5, path);
   P(ix + 8, iy + ih - 13, iw - 16, 5, path);
   P(ix + 8, iy + 8, 5, ih - 16, path);
@@ -633,11 +744,7 @@ function drawCentralPark(g, r, ix, iy, iw, ih, b) {
     if (Math.abs(tx - vx - 3) < rad + 6 || Math.abs(ty - hy - 3) < rad + 6) continue;
     if (isLake(tx - rad - 3, ty) || isLake(tx + rad + 3, ty) || isLake(tx, ty - rad - 3) || isLake(tx, ty + rad + 3))
       continue;
-    pc(g, tx + 2, ty + 2, rad, 'rgba(0,0,0,.35)');
-    pc(g, tx, ty, rad, '#163a22');
-    pc(g, tx - 1, ty - 1, rad - 2, '#22553a');
-    for (let k = 0; k < rad * 2; k++)
-      P(tx - rad + ((r() * rad * 2) | 0), ty - rad + ((r() * rad * 2) | 0), 1, 1, '#3c8a52');
+    drawTree(g, r, tx, ty, rad);
   }
   // panchine lungo i viali
   for (let x = ix + 30; x < ix + iw - 30; x += 46) {
@@ -806,8 +913,8 @@ function drawGarage(g, r, ix, iy, iw, ih, b) {
     g.fillStyle = cl;
     g.fillRect(x, y, w, h);
   };
-  P(ix, iy, iw, ih, '#1a2024');
-  g.fillStyle = '#20282d';
+  P(ix, iy, iw, ih, '#2b343a');
+  g.fillStyle = '#39454c';
   for (let x = ix; x < ix + iw; x += 16) g.fillRect(x, iy, 1, ih);
   for (let y = iy; y < iy + ih; y += 16) g.fillRect(ix, y, iw, 1);
   for (let i = 0; i < 6; i++) pc(g, ix + ((r() * iw) | 0), iy + ((r() * ih) | 0), 2 + ((r() * 3) | 0), '#121619');
@@ -853,8 +960,10 @@ function drawLotBase(g, L, b) {
     ly = (L.y - b.y) * CELL + 1,
     lw = L.w * CELL - 2,
     lh = L.h * CELL - 2;
-  g.fillStyle = 'rgba(0,0,0,.45)';
-  g.fillRect(lx + 3, ly + 3, lw, lh);
+  // occlusione attorno alla base e ombra portata, sfumata a gradini
+  g.fillStyle = 'rgba(0,0,8,.16)';
+  for (let i = 1; i <= 3; i++) g.fillRect(lx - i, ly - i, lw + 2 * i, lh + 2 * i);
+  for (let i = 1; i <= 4; i++) g.fillRect(lx + i * 2, ly + i * 2, lw, lh);
   g.fillStyle = shade(L.roof, -0.62);
   g.fillRect(lx, ly, lw, lh);
 }

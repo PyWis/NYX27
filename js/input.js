@@ -50,7 +50,7 @@ const ACTION_NAMES = {
   music: 'MUSICA ON/OFF',
   mute: 'AUDIO ON/OFF',
 };
-const SET = { music: 5, sfx: 7, lowFlash: false, crt: true, shake: true, vibration: true, binds: null };
+const SET = { music: 5, sfx: 7, lowFlash: false, crt: true, gfx: true, shake: true, vibration: true, binds: null };
 function loadSettings() {
   try {
     const s = JSON.parse(localStorage.getItem(SET_KEY) || 'null');

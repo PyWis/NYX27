@@ -406,7 +406,7 @@ I biker possono entrarci con la moto o a piedi.
   va bene anche l'iniziale maiuscola, es. `Sel.png`), il ritratto pixel nell'HUD e nella scelta del biker viene
   sostituito da quell'immagine (ritaglio quadrato, ridotto a 24×24). **`nyx.png`** è il ritratto di Nova trasformata
   in Nyx. Se il file non c'è resta il ritratto pixel.
-- **Opzioni:** volume musica ed effetti, riduci lampeggi, effetto CRT, scosse della camera, vibrazione gamepad,
+- **Opzioni:** volume musica ed effetti, riduci lampeggi, effetto CRT, effetti grafici (bassi = senza bloom, vapore e pozzanghere), scosse della camera, vibrazione gamepad,
   schermo intero, rimappa tasti, ripristina tasti predefiniti.
 - **Salvataggio automatico** nel browser ogni 5 secondi e quando chiudi o cambi scheda.
   Dal titolo, CANC due volte cancella il salvataggio.
